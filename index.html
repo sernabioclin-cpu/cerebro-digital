@@ -200,7 +200,7 @@ a.cite.task{background:#eafaf2;border-color:#b6e3cf}
       <label class="f" for="sName">Tu nombre (para personalizar las respuestas)</label>
       <input type="text" id="sName" placeholder="Ej. Protacio">
       <label class="f" for="sKey">Clave de Gemini API</label>
-      <input type="password" id="sKey" placeholder="AIza…" autocomplete="off">
+      <input type="text" id="sKey" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" style="-webkit-text-security:disc">
       <label class="f" for="sModel">Modelo</label>
       <div class="row"><input type="text" id="sModel" style="flex:1"><button class="btn" id="detectModels">Detectar</button></div>
       <select id="modelList" style="margin-top:6px" hidden></select>
@@ -219,7 +219,7 @@ a.cite.task{background:#eafaf2;border-color:#b6e3cf}
       <label class="f" for="sGas">URL de Apps Script (…/exec)</label>
       <input type="url" id="sGas" placeholder="https://script.google.com/macros/s/…/exec">
       <label class="f" for="sToken">Token</label>
-      <input type="password" id="sToken" autocomplete="off">
+      <input type="text" id="sToken" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" style="-webkit-text-security:disc">
       <div class="row" style="margin-top:10px"><button class="btn pri" id="syncNow">Sincronizar ahora</button><span class="small muted" id="syncInfo"></span></div>
     </div>
 
@@ -648,11 +648,22 @@ $('#qMic').onclick = () => dictate($('#q'), $('#qMic'));
    Gemini (IA)
    ========================================================= */
 const API = 'https://generativelanguage.googleapis.com/v1beta';
-async function gemini(system, user){
+async function bestModel(){
+  const r = await fetch(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.statusText);
+  const gen = j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name) && !/(image|tts|audio|live|vision|embedding|exp|preview|thinking)/i.test(m.name)).map(m => m.name.replace('models/', ''));
+  const pool = gen.filter(n => /flash/.test(n) && !/lite/.test(n)); const list = (pool.length ? pool : gen);
+  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+  list.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
+  const emb = j.models.filter(m => (m.supportedGenerationMethods || []).includes('embedContent')).map(m => m.name.replace('models/', ''));
+  if (emb.length && !emb.includes(S.embModel)) S.embModel = emb.find(x => /gemini-embedding/.test(x)) || emb[0];
+  if (!list.length) throw new Error('Tu clave no tiene modelos disponibles'); return list[0];
+}
+async function gemini(system, user, retried){
   const r = await fetch(`${API}/models/${encodeURIComponent(S.model)}:generateContent?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {temperature: .2}})});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const m = j.error?.message || r.statusText; if (r.status === 429) throw new Error('Llegaste al límite gratuito por minuto de Gemini. Espera un momento y vuelve a preguntar.'); if (r.status === 404) throw new Error(`El modelo “${S.model}” no está disponible. Ve a Ajustes → Detectar modelos.`); throw new Error(m); }
+  if (!r.ok) { const m = j.error?.message || r.statusText; if (r.status === 429) throw new Error('Llegaste al límite gratuito por minuto de Gemini. Espera un momento y vuelve a preguntar.'); if (r.status === 404 && !retried) { S.model = await bestModel(); saveS(); $('#sModel').value = S.model; askModeHint(); toast('Modelo actualizado a ' + S.model); return gemini(system, user, true); }
+    if (r.status === 404) throw new Error(`El modelo “${S.model}” no está disponible. Ve a Ajustes → Detectar modelos.`); throw new Error(m); }
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
 }
 async function embed(texts, taskType){
