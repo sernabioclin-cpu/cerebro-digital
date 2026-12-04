@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1640">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cerebro Digital">
+<title>Cerebro Digital</title>
+<style>
+:root{
+  --bg:#f5f4fb; --card:#fff; --ink:#1d1b2e; --muted:#6b6880; --line:#e4e1ef;
+  --acc:#6d4aff; --acc-soft:#efeaff; --blue:#2f6fed; --ok:#0f9f6e; --gold:#b7860b; --gold-soft:#fff6dc; --bad:#d64545;
+  --r:14px; --shadow:0 1px 2px rgba(20,16,50,.06),0 4px 16px rgba(20,16,50,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--blue)}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:linear-gradient(120deg,#1d1640,#2d2170);color:#fff}
+.top .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#8b6bff,#3fb0ff);display:grid;place-items:center;font-size:17px}
+.top h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px;flex:1}
+.top .sync{font-size:12px;opacity:.85;background:rgba(255,255,255,.12);padding:3px 9px;border-radius:99px;cursor:pointer;border:0;color:#fff}
+main{max-width:980px;margin:0 auto;padding:14px 14px calc(90px + env(safe-area-inset-bottom))}
+.view{display:none}.view.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#cfc8ea}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.pri:disabled{opacity:.6}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--bad);border-color:#f0caca}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;font-size:18px;flex:none}
+.icon-btn.rec{background:#ffe9e9;border-color:#f3b4b4;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(214,69,69,.15)}}
+input[type=text],input[type=password],input[type=url],input[type=number],input[type=search],textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+label.f{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+/* Ask */
+.ask-box{border:1.5px solid #cdbfff;background:linear-gradient(180deg,#fff,#f7f4ff)}
+.ask-box h2{margin:0 0 8px;font-size:16px;display:flex;gap:8px;align-items:center}
+.ask-box textarea{min-height:64px;resize:vertical;border-color:#ddd3ff}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 11px;margin:12px 0 0}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.status.busy .dot{background:var(--acc);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+.answer{margin-top:12px;border-left:4px solid var(--blue)}
+.answer h3{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center}
+.answer .body p{margin:.45em 0}
+a.cite{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;text-decoration:none;background:#eaf1ff;border:1px solid #c6d8ff;border-radius:7px;padding:0 7px;margin:0 2px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:baseline}
+.cited-list{margin-top:12px;display:grid;gap:8px}
+.cited{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #ecd9a0;background:var(--gold-soft);border-radius:12px;padding:10px 12px;cursor:pointer;text-decoration:none;color:inherit}
+.cited .t{font-weight:600}
+.cited .ok{margin-left:auto;color:var(--ok);font-size:12px;font-weight:700;white-space:nowrap}
+.graph-wrap{position:relative;height:340px;margin-top:12px;background:#fbfbfe;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.graph-wrap canvas{display:block;touch-action:none;cursor:grab}
+.graph-wrap .ghint{position:absolute;right:10px;top:8px;font-size:11px;color:var(--muted);pointer-events:none}
+.legend{position:absolute;left:0;right:0;bottom:0;display:flex;gap:12px;flex-wrap:wrap;padding:6px 10px;font-size:11.5px;color:#4b4862;background:rgba(255,255,255,.88);border-top:1px solid var(--line)}
+.legend span{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.legend span.off{opacity:.35}
+.graph-full{height:calc(100vh - 210px);min-height:380px;margin-top:0}
+.hist{margin-top:14px}
+.hist h4{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.hist button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer;color:var(--ink)}
+/* Notes */
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 11px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip i{width:8px;height:8px;border-radius:50%}
+.list{display:grid;gap:8px;margin-top:8px}
+.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer}
+.item:hover{border-color:#cfc8ea}
+.item .t{font-weight:600;display:flex;align-items:center;gap:8px}
+.item .t i{width:9px;height:9px;border-radius:50%;flex:none}
+.item .s{font-size:13px;color:var(--muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .m{font-size:11.5px;color:var(--muted);margin-top:4px}
+mark{background:#fff0b3;padding:0 1px;border-radius:3px}
+.tag{display:inline-block;font-size:11.5px;background:var(--acc-soft);color:#4d33c4;border-radius:6px;padding:0 6px;margin-right:4px}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;border:0;background:var(--acc);color:#fff;font-size:28px;box-shadow:0 8px 24px rgba(109,74,255,.4);cursor:pointer;z-index:15}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+/* Tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;border:0;background:transparent;padding:8px 0 9px;font-size:11.5px;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button b{font-size:20px;font-weight:400;line-height:1.1}
+.tabs button.on{color:var(--acc);font-weight:600}
+/* Sheet / modal */
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(20,16,50,.45);display:none;align-items:flex-end;justify-content:center}
+.sheet.open{display:flex}
+.sheet .panel{background:var(--bg);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:800px){.sheet{align-items:center}.sheet .panel{border-radius:18px;max-height:88vh}}
+.panel .head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.panel .head .sp{flex:1}
+.note-title{font-size:21px;font-weight:700;margin:2px 0 4px;line-height:1.25}
+.note-meta{font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.catpill{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.catpill i{width:9px;height:9px;border-radius:50%}
+.note-body{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 15px;overflow-wrap:anywhere}
+.note-body h1,.note-body h2,.note-body h3{margin:.7em 0 .3em;line-height:1.25}
+.note-body h1{font-size:19px}.note-body h2{font-size:17px}.note-body h3{font-size:15.5px}
+.note-body blockquote{margin:.5em 0;padding:.2em .8em;border-left:3px solid var(--line);color:#4b4862}
+.note-body pre{background:#f3f2f8;padding:10px;border-radius:8px;overflow:auto;font-size:13px}
+.note-body code{background:#f3f2f8;padding:1px 4px;border-radius:4px;font-size:13px}
+a.wl{color:#4d33c4;text-decoration:none;border-bottom:1px dashed #a996ff}
+span.wl-missing{color:var(--muted);border-bottom:1px dotted var(--muted)}
+.conn{margin-top:14px}
+.conn h4{font-size:13px;margin:0 0 6px;color:var(--muted)}
+.conn a{display:block;padding:7px 10px;margin-bottom:5px;background:#fff;border:1px solid var(--line);border-radius:9px;text-decoration:none;color:var(--ink);font-size:14px}
+.conn a small{color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d1b2e;color:#fff;padding:9px 16px;border-radius:10px;font-size:13.5px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.set-sec{margin-bottom:14px}
+.set-sec h3{margin:0 0 4px;font-size:15px}
+.progress{height:6px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px;display:none}
+.progress b{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.seg{display:flex;background:#ebe8f5;border-radius:11px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:7px;cursor:pointer;font-size:13.5px}
+.seg button.on{background:#fff;font-weight:600;box-shadow:var(--shadow)}
+.item.task.late{border-left:4px solid var(--bad)}
+.tid{font-size:11.5px;color:var(--muted);font-weight:500}
+.pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.pill{font-size:11.5px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;background:#faf9fd}
+.pill.late{color:var(--bad);border-color:#f0caca;background:#fff4f4;font-weight:600}
+.pill.pr-alta{color:#b42318;border-color:#f3c1bd}.pill.pr-media{color:#9a6700;border-color:#efd9a3}
+.pill.st-bloqueada{color:var(--bad);border-color:#f0caca}.pill.st-completada{color:var(--ok);border-color:#b6e3cf}.pill.st-enprogreso{color:var(--blue);border-color:#c6d8ff}.pill.st-enrevision{color:#7c3aed;border-color:#dccfff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+a.cite.task{background:#eafaf2;border-color:#b6e3cf}
+.cited.task{border-color:#b6e3cf;background:#f1fbf6}
+.kbd{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f0eef7;border-radius:5px;padding:0 5px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">🧠</div>
+  <h1>Cerebro Digital</h1>
+  <button class="sync" id="syncBadge" title="Sincronizar con Google Sheets" hidden>☁︎ Local</button>
+</header>
+
+<main>
+  <!-- PREGUNTAR -->
+  <section class="view active" id="v-ask">
+    <div class="card ask-box">
+      <h2>💬 Pregúntale a tus notas</h2>
+      <textarea id="q" placeholder="Ej. ¿Qué había anotado sobre cómo analizar la causa raíz de un evento?"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="icon-btn" id="qMic" title="Dictar pregunta">🎙️</button>
+        <button class="btn pri" id="askBtn" style="flex:1;justify-content:center">Preguntar</button>
+      </div>
+      <div class="hint" id="askMode"></div>
+    </div>
+    <div id="askStatus" class="status" hidden><span class="dot"></span><span id="askStatusTxt"></span></div>
+    <div id="answer" class="card answer" hidden>
+      <h3>🤖 Respuesta</h3>
+      <div class="body" id="answerBody"></div>
+      <div class="cited-list" id="citedList"></div>
+    </div>
+    <div class="graph-wrap" id="askGraphWrap"><canvas id="askGraph"></canvas><div class="ghint">pellizco/rueda: zoom · arrastra: mover · toca un nodo: abrir</div><div class="legend" id="askLegend"></div></div>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <!-- NOTAS -->
+  <section class="view" id="v-notes">
+    <div class="row">
+      <input type="search" id="search" placeholder="Buscar en tus notas…" style="flex:1">
+      <select id="sort" style="width:auto">
+        <option value="new">Recientes</option>
+        <option value="old">Antiguas</option>
+        <option value="az">A–Z</option>
+      </select>
+    </div>
+    <div class="chips" id="catChips"></div>
+    <div class="small muted" id="countTxt"></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- TAREAS -->
+  <section class="view" id="v-tasks">
+    <div class="seg"><button data-k="tareas" class="on">Tareas</button><button data-k="acuerdos">Acuerdos de comités</button></div>
+    <div class="row" style="margin-top:8px"><input type="search" id="tSearch" placeholder="Buscar tarea, servicio, responsable, comité…" style="flex:1"><button class="icon-btn" id="tReload" title="Actualizar desde Sheets">⟳</button></div>
+    <div class="chips" id="tChips"></div>
+    <div class="small muted" id="tInfo"></div>
+    <div class="list" id="tList"></div>
+  </section>
+
+  <!-- GRAFO -->
+  <section class="view" id="v-graph">
+    <div class="graph-wrap graph-full" id="fullGraphWrap"><canvas id="fullGraph"></canvas><div class="ghint">pellizco/rueda: zoom · arrastra: mover · toca un nodo: abrir</div><div class="legend" id="fullLegend"></div></div>
+    <div class="small muted" style="margin-top:8px">Las líneas salen de los enlaces <span class="kbd">[[Título]]</span>, de etiquetas compartidas y de notas con contenido parecido.</div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="view" id="v-settings">
+    <div class="card set-sec">
+      <h3>🤖 Inteligencia artificial (Gemini, gratis)</h3>
+      <div class="small muted">Sin clave la app funciona igual como buscador; con clave te responde con sus palabras y te cita la nota exacta. Obtén la clave en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Se guarda solo en este dispositivo.</div>
+      <label class="f" for="sName">Tu nombre (para personalizar las respuestas)</label>
+      <input type="text" id="sName" placeholder="Ej. Protacio">
+      <label class="f" for="sKey">Clave de Gemini API</label>
+      <input type="password" id="sKey" placeholder="AIza…" autocomplete="off">
+      <label class="f" for="sModel">Modelo</label>
+      <div class="row"><input type="text" id="sModel" style="flex:1"><button class="btn" id="detectModels">Detectar</button></div>
+      <select id="modelList" style="margin-top:6px" hidden></select>
+      <label class="f"><input type="checkbox" id="sSemantic"> Búsqueda semántica (encuentra notas aunque uses otras palabras)</label>
+      <div class="hint">Calcula una “huella de significado” de cada nota con el modelo de embeddings de Gemini. Se actualiza sola cuando cambias una nota.</div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="indexNow">Indexar ahora</button><span class="small muted" id="embInfo"></span></div>
+      <div class="progress" id="embProg"><b></b></div>
+      <label class="f" for="sK">Notas candidatas por pregunta</label>
+      <input type="number" id="sK" min="5" max="80">
+      <div class="hint">Si todas tus notas juntas son pocas (≈120 mil caracteres), se le envían completas para mayor precisión.</div>
+    </div>
+
+    <div class="card set-sec">
+      <h3>☁︎ Sincronizar con Google Sheets (opcional)</h3>
+      <div class="small muted">Conecta tus notas y tu <b>Gestor de Tareas</b> (misma hoja de Sheets) para usarlos en el celular y la PC. Pega la URL de la implementación de Apps Script y el token que definiste (ver INSTRUCCIONES).</div>
+      <label class="f" for="sGas">URL de Apps Script (…/exec)</label>
+      <input type="url" id="sGas" placeholder="https://script.google.com/macros/s/…/exec">
+      <label class="f" for="sToken">Token</label>
+      <input type="password" id="sToken" autocomplete="off">
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="syncNow">Sincronizar ahora</button><span class="small muted" id="syncInfo"></span></div>
+    </div>
+
+    <div class="card set-sec">
+      <h3>📥 Tus datos</h3>
+      <div class="small muted" id="stats"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="impMd">Importar archivos .md / .txt</button>
+        <button class="btn" id="impDir">Importar carpeta (Obsidian)</button>
+        <button class="btn" id="impJson">Restaurar respaldo .json</button>
+        <button class="btn" id="expJson">Descargar respaldo .json</button>
+        <button class="btn" id="expMd">Descargar todo en Markdown</button>
+      </div>
+      <div class="hint">En una carpeta importada, el nombre de la subcarpeta se usa como categoría. También lee el encabezado YAML (<span class="kbd">categoria:</span>, <span class="kbd">tags:</span>).</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="loadSample">Cargar notas de ejemplo</button>
+        <button class="btn danger" id="wipe">Borrar todas las notas</button>
+      </div>
+      <input type="file" id="fMd" accept=".md,.markdown,.txt,text/plain,text/markdown" multiple hidden>
+      <input type="file" id="fDir" webkitdirectory directory multiple hidden>
+      <input type="file" id="fJson" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" title="Nueva nota">＋</button>
+
+<nav class="tabs">
+  <button data-v="v-ask" class="on"><b>💬</b>Preguntar</button>
+  <button data-v="v-notes"><b>🗂️</b>Notas</button>
+  <button data-v="v-tasks"><b>✅</b>Tareas</button>
+  <button data-v="v-graph"><b>🕸️</b>Grafo</button>
+  <button data-v="v-settings"><b>⚙️</b>Ajustes</button>
+</nav>
+
+<!-- Ver nota -->
+<div class="sheet" id="noteSheet"><div class="panel">
+  <div class="head">
+    <button class="btn ghost" id="nClose">✕ Cerrar</button><span class="sp"></span>
+    <button class="btn" id="nCopy" title="Copiar enlace a esta nota">🔗 Enlace</button>
+    <button class="btn" id="nTask" title="Crear tarea a partir de esta nota">✅ Tarea</button>
+    <button class="btn" id="nEdit">✏️ Editar</button>
+  </div>
+  <div class="note-title" id="nTitle"></div>
+  <div class="note-meta" id="nMeta"></div>
+  <div class="note-body" id="nBody"></div>
+  <div class="conn" id="nConn"></div>
+</div></div>
+
+<!-- Editar nota -->
+<div class="sheet" id="editSheet"><div class="panel">
+  <div class="head">
+    <button class="btn ghost" id="eCancel">Cancelar</button><span class="sp"></span>
+    <button class="btn danger" id="eDelete">Eliminar</button>
+    <button class="btn pri" id="eSave">Guardar</button>
+  </div>
+  <input type="text" id="eTitle" placeholder="Título de la nota" style="font-size:18px;font-weight:600">
+  <div class="row" style="margin-top:8px">
+    <input type="text" id="eCat" list="catList" placeholder="Categoría" style="flex:1;min-width:140px">
+    <input type="text" id="eTags" placeholder="Etiquetas, separadas, por comas" style="flex:2;min-width:180px">
+  </div>
+  <datalist id="catList"></datalist>
+  <div style="position:relative;margin-top:8px">
+    <textarea id="eBody" style="min-height:42vh" placeholder="Escribe o dicta tu nota. Conecta con otras usando [[Título de otra nota]]. Usa #etiquetas si quieres."></textarea>
+    <button class="icon-btn" id="eMic" title="Dictar" style="position:absolute;right:8px;bottom:8px">🎙️</button>
+  </div>
+  <div class="hint">Formato Markdown: **negritas**, - listas, # títulos. Fecha de creación: <span id="eDate"></span></div>
+</div></div>
+
+<!-- Tarea / acuerdo -->
+<div class="sheet" id="taskSheet"><div class="panel">
+  <div class="head"><button class="btn ghost" id="tCancel">Cancelar</button><span class="sp"></span><b id="tHead"></b><span class="sp"></span><button class="btn pri" id="tSave">Guardar</button></div>
+  <div id="tForm"></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Utilidades
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const fmtDate = ms => ms ? new Date(ms).toLocaleDateString('es-MX', {day:'2-digit', month:'short', year:'numeric'}) : '';
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+function toast(msg, ms = 2600){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+function hashStr(s){ let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function download(name, text, type = 'application/json'){ const b = new Blob([text], {type}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+
+/* =========================================================
+   Ajustes (solo en este dispositivo)
+   ========================================================= */
+const S = Object.assign({
+  name: '', key: '', model: 'gemini-2.5-flash', embModel: 'gemini-embedding-001',
+  semantic: false, K: 25, gasUrl: '', token: '', catColors: {}, hidden: []
+}, JSON.parse(localStorage.getItem('cd_settings') || '{}'));
+const saveS = () => localStorage.setItem('cd_settings', JSON.stringify(S));
+const PALETTE = ['#7c3aed','#9a7b4f','#ea7a17','#5f9a1c','#cc3b3b','#0f84c9','#4f46e5','#d6337f','#0d9488','#b8860b','#64748b','#8b5cf6'];
+function catColor(cat){
+  const c = (cat || 'sin categoría').trim().toLowerCase();
+  if (!S.catColors[c]) { const used = Object.keys(S.catColors).length; S.catColors[c] = PALETTE[used % PALETTE.length]; saveS(); }
+  return S.catColors[c];
+}
+
+/* =========================================================
+   Almacenamiento local (IndexedDB)
+   ========================================================= */
+const DB = {
+  db: null,
+  open(){ return new Promise((res, rej) => { const r = indexedDB.open('cerebro-digital', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('notes', {keyPath:'id'}); d.createObjectStore('emb', {keyPath:'id'}); };
+    r.onsuccess = () => { DB.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  all(store){ return new Promise((res, rej) => { const r = DB.db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  put(store, arr){ return new Promise((res, rej) => { const t = DB.db.transaction(store, 'readwrite'); const os = t.objectStore(store); arr.forEach(o => os.put(o)); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  clear(store){ return new Promise((res, rej) => { const t = DB.db.transaction(store, 'readwrite'); t.objectStore(store).clear(); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+};
+
+let ALL = [];        // todas, incluidas las eliminadas (para sincronizar)
+let NOTES = [];      // vivas
+let BYID = {};
+let EMB = {};        // id -> {hash, vec}
+
+/* =========================================================
+   Texto: normalización, raíces y búsqueda BM25
+   ========================================================= */
+const STOP = new Set(('a al algo algun alguna algunas alguno algunos ante antes aqui asi aun cada como con contra cual cuales cuando de del desde donde dos el ella ellas ellos en entre era eran es esa esas ese eso esos esta estaba estan estar este esto estos fue fueron ha habia han hasta hay la las le les lo los mas me mi mis muy nada ni no nos nosotros o os otra otras otro otros para pero poco por porque que quien se sea segun ser si sin sobre son su sus tambien tan te tener tengo ti tiene tienen todo todos tu tus un una unas uno unos y ya yo the and of to in is que como hace hacer sobre tenia habia anote anotado nota notas dije').split(' '));
+const SUF = ['aciones','amiento','imiento','idades','ciones','acion','mente','idad','ables','ibles','istas','able','ible','ista','osos','osas','ando','iendo','ados','adas','idos','idas','ado','ada','ido','ida','oso','osa','ion','es','ar','er','ir','s','a','o','e'];
+function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function stem(t){ for (const s of SUF) if (t.endsWith(s) && t.length - s.length >= 4) return t.slice(0, -s.length); return t; }
+function tokens(s){ return (norm(s).match(/[a-z0-9ñ]+/g) || []).filter(t => t.length > 2 && !STOP.has(t)).map(stem); }
+
+let IDX = {docs: [], df: {}, avg: 1, N: 0, vec: {}, post: {}};
+function buildIndex(){
+  const docs = NOTES.map(n => {
+    const toks = [...tokens(n.title), ...tokens(n.title), ...tokens(n.title), ...tokens((n.tags || []).join(' ')), ...tokens((n.tags || []).join(' ')), ...tokens(n.category), ...tokens(n.content)];
+    const tf = {}; toks.forEach(t => tf[t] = (tf[t] || 0) + 1);
+    return {id: n.id, tf, len: toks.length || 1};
+  });
+  const df = {}; docs.forEach(d => Object.keys(d.tf).forEach(t => df[t] = (df[t] || 0) + 1));
+  const N = docs.length || 1, avg = docs.reduce((a, d) => a + d.len, 0) / N || 1;
+  // vectores TF-IDF (top 25 términos) para similitud entre notas
+  const vec = {}, post = {};
+  docs.forEach(d => {
+    let arr = Object.entries(d.tf).map(([t, f]) => [t, (1 + Math.log(f)) * Math.log(1 + N / df[t])]);
+    arr.sort((a, b) => b[1] - a[1]); arr = arr.slice(0, 25);
+    const nrm = Math.hypot(...arr.map(x => x[1])) || 1;
+    const v = {}; arr.forEach(([t, w]) => { v[t] = w / nrm; (post[t] = post[t] || []).push(d.id); });
+    vec[d.id] = v;
+  });
+  IDX = {docs, df, avg, N, vec, post};
+}
+function bm25(q){
+  const qt = [...new Set(tokens(q))], k1 = 1.4, b = 0.75, out = {};
+  if (!qt.length) return out;
+  IDX.docs.forEach(d => {
+    let s = 0;
+    qt.forEach(t => { const f = d.tf[t]; if (!f) return; const idf = Math.log(1 + (IDX.N - IDX.df[t] + .5) / (IDX.df[t] + .5)); s += idf * f * (k1 + 1) / (f + k1 * (1 - b + b * d.len / IDX.avg)); });
+    if (s > 0) out[d.id] = s;
+  });
+  return out;
+}
+function similar(id, k = 4, min = .12){
+  const v = IDX.vec[id]; if (!v) return [];
+  const acc = {};
+  for (const t in v) (IDX.post[t] || []).forEach(o => { if (o !== id) acc[o] = (acc[o] || 0) + v[t] * IDX.vec[o][t]; });
+  return Object.entries(acc).filter(x => x[1] >= min).sort((a, b) => b[1] - a[1]).slice(0, k);
+}
+
+/* =========================================================
+   Enlaces [[Título]] y etiquetas
+   ========================================================= */
+let TITLEMAP = {};
+const WL = /\[\[([^\]|#\n]+)(?:[|#][^\]\n]*)?\]\]/g;
+function linksOf(n){ const ids = new Set(); for (const m of (n.content || '').matchAll(WL)) { const id = TITLEMAP[norm(m[1].trim())]; if (id && id !== n.id) ids.add(id); } return [...ids]; }
+function hashTags(text){ return [...new Set(((text || '').match(/(^|\s)#([\p{L}\d_-]{2,})/gu) || []).map(x => x.trim().slice(1).toLowerCase()))]; }
+
+/* =========================================================
+   Markdown mínimo y seguro
+   ========================================================= */
+function inline(s){
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>')
+       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+       .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+       .replace(/\[\[([^\]|#\n]+)(?:\|([^\]\n]+))?\]\]/g, (m, t, alias) => {
+          const id = TITLEMAP[norm(t.trim())];
+          return id ? `<a class="wl" href="#nota/${id}">${alias || t}</a>` : `<span class="wl-missing" title="Aún no existe esta nota">${alias || t}</span>`;
+       });
+  return s;
+}
+function md(src){
+  const lines = esc(src || '').split('\n'); let html = '', list = null, para = [], inCode = false, code = [];
+  const flushP = () => { if (para.length) { html += '<p>' + inline(para.join('<br>')) + '</p>'; para = []; } };
+  const flushL = () => { if (list) { html += `<${list.t}>` + list.items.map(i => '<li>' + inline(i) + '</li>').join('') + `</${list.t}>`; list = null; } };
+  for (const raw of lines) {
+    if (raw.trim().startsWith('```')) { if (inCode) { html += '<pre><code>' + code.join('\n') + '</code></pre>'; code = []; inCode = false; } else { flushP(); flushL(); inCode = true; } continue; }
+    if (inCode) { code.push(raw); continue; }
+    const l = raw.trimEnd(); let m;
+    if (!l.trim()) { flushP(); flushL(); continue; }
+    if ((m = l.match(/^(#{1,3})\s+(.*)/))) { flushP(); flushL(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; continue; }
+    if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { flushP(); if (!list || list.t !== 'ul') { flushL(); list = {t:'ul', items:[]}; } list.items.push(m[1]); continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { flushP(); if (!list || list.t !== 'ol') { flushL(); list = {t:'ol', items:[]}; } list.items.push(m[1]); continue; }
+    if ((m = l.match(/^&gt;\s?(.*)/))) { flushP(); flushL(); html += '<blockquote>' + inline(m[1]) + '</blockquote>'; continue; }
+    flushL(); para.push(l);
+  }
+  if (inCode) html += '<pre><code>' + code.join('\n') + '</code></pre>';
+  flushP(); flushL(); return html;
+}
+
+/* =========================================================
+   Grafo de fuerzas (canvas, sin librerías)
+   ========================================================= */
+class Graph {
+  constructor(canvas, legend){
+    this.c = canvas; this.ctx = canvas.getContext('2d'); this.legend = legend;
+    this.nodes = []; this.edges = []; this.map = {}; this.k = 1; this.tx = 0; this.ty = 0;
+    this.alpha = 0; this.hl = null; this.mode = null; this.hover = null; this.dirty = true; this.fitPending = true;
+    this.ptrs = new Map(); this.bind();
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
+    const loop = () => { this.tick(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  }
+  resize(){ const r = this.c.parentElement.getBoundingClientRect(); if (!r.width) return; const d = devicePixelRatio || 1;
+    this.w = r.width; this.h = r.height; this.c.width = r.width * d; this.c.height = r.height * d; this.c.style.width = r.width + 'px'; this.c.style.height = r.height + 'px';
+    this.ctx.setTransform(d, 0, 0, d, 0, 0); if (this.fitPending && this.alpha < .3) this.fit(); this.dirty = true; }
+  setData(nodes, edges){
+    const old = this.map; this.map = {};
+    this.nodes = nodes.map(n => { const o = old[n.id]; const node = Object.assign({x: o ? o.x : (Math.random() - .5) * 300, y: o ? o.y : (Math.random() - .5) * 300, vx: 0, vy: 0, deg: 0}, n); this.map[n.id] = node; return node; });
+    this.edges = edges.map(([a, b, w]) => ({s: this.map[a], t: this.map[b], w})).filter(e => e.s && e.t);
+    this.edges.forEach(e => { e.s.deg++; e.t.deg++; });
+    const isNew = !Object.keys(old).length; this.alpha = isNew ? 1 : .35; if (isNew) this.fitPending = true; this.dirty = true; this.drawLegend();
+  }
+  visible(n){ return !S.hidden.includes((n.cat || 'sin categoría').toLowerCase()); }
+  drawLegend(){
+    if (!this.legend) return; const counts = {};
+    this.nodes.forEach(n => { const c = (n.cat || 'sin categoría').toLowerCase(); counts[c] = (counts[c] || 0) + 1; });
+    this.legend.innerHTML = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, k]) => `<span data-c="${esc(c)}" class="${S.hidden.includes(c) ? 'off' : ''}"><i style="background:${catColor(c)}"></i>${esc(c)} · ${k}</span>`).join('');
+    this.legend.querySelectorAll('span').forEach(s => s.onclick = () => { const c = s.dataset.c; S.hidden = S.hidden.includes(c) ? S.hidden.filter(x => x !== c) : [...S.hidden, c]; saveS(); graphs.forEach(g => { g.drawLegend(); g.dirty = true; }); });
+  }
+  highlight(ids, mode){ this.hl = ids ? new Set(ids) : null; this.mode = ids ? mode : null; this.dirty = true; if (mode === 'cited' && ids && ids.length) this.focusOn(ids); }
+  focusOn(ids){ const ns = ids.map(i => this.map[i]).filter(Boolean); if (!ns.length) return; this.targetFit = ns; }
+  step(){
+    const N = this.nodes, a = this.alpha, n = N.length; if (!n) { this.alpha = 0; return; }
+    const rep = 1400 * a;
+    for (let i = 0; i < n; i++) { const p = N[i];
+      for (let j = i + 1; j < n; j++) { const q = N[j]; let dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
+        if (d2 > 90000) continue; if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
+        const f = rep / d2; p.vx += dx * f / Math.sqrt(d2); p.vy += dy * f / Math.sqrt(d2); q.vx -= dx * f / Math.sqrt(d2); q.vy -= dy * f / Math.sqrt(d2); } }
+    this.edges.forEach(e => { const dx = e.t.x - e.s.x, dy = e.t.y - e.s.y, d = Math.hypot(dx, dy) || 1, f = (d - 70) * .03 * a * e.w; e.s.vx += dx / d * f; e.s.vy += dy / d * f; e.t.vx -= dx / d * f; e.t.vy -= dy / d * f; });
+    N.forEach(p => { p.vx -= p.x * .006 * a; p.vy -= p.y * .006 * a; p.vx *= .78; p.vy *= .78; p.x += p.vx; p.y += p.vy; });
+    this.alpha *= .982; if (this.alpha < .02) { this.alpha = 0; if (!this.userMoved && !this.hl) this.fit(); }
+    if (this.fitPending && this.alpha < .25) this.fit();
+  }
+  bbox(ns){ let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; ns.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }); return {x0, y0, x1, y1}; }
+  fit(ns){ ns = ns || this.nodes.filter(n => this.visible(n)); if (!ns.length || !this.w) return; const b = this.bbox(ns), pad = 50;
+    const k = Math.min((this.w - pad * 2) / Math.max(b.x1 - b.x0, 60), (this.h - 30 - pad * 2) / Math.max(b.y1 - b.y0, 60), 2.2);
+    this.k = k; this.tx = -(b.x0 + b.x1) / 2 * k; this.ty = -(b.y0 + b.y1) / 2 * k - 12; this.fitPending = false; this.dirty = true; }
+  toScreen(p){ return [p.x * this.k + this.w / 2 + this.tx, p.y * this.k + this.h / 2 + this.ty]; }
+  toWorld(x, y){ return [(x - this.w / 2 - this.tx) / this.k, (y - this.h / 2 - this.ty) / this.k]; }
+  radius(p){ return 4 + Math.min(Math.sqrt(p.deg) * 1.6, 9); }
+  nodeAt(x, y){ let best = null, bd = 1e9; this.nodes.forEach(p => { if (!this.visible(p)) return; const [sx, sy] = this.toScreen(p); const r = this.radius(p) * (this.hl && this.hl.has(p.id) ? 2 : 1) + 8; const d = Math.hypot(sx - x, sy - y); if (d < r && d < bd) { bd = d; best = p; } }); return best; }
+  tick(){
+    if (!this.c.offsetParent) return;
+    if (this.alpha > 0) { this.step(); this.dirty = true; }
+    if (this.targetFit && this.alpha < .3) { const ns = this.targetFit; this.targetFit = null; if (ns.length > 1) this.fit(ns); else { this.k = Math.max(this.k, 1.4); this.tx = -ns[0].x * this.k; this.ty = -ns[0].y * this.k - 12; } this.k = Math.min(this.k, 1.6); }
+    if (this.mode === 'pulse') this.dirty = true;
+    if (this.dirty) { this.draw(); this.dirty = false; }
+  }
+  draw(){
+    const g = this.ctx, hl = this.hl, t = performance.now() / 1000;
+    g.clearRect(0, 0, this.w, this.h);
+    this.edges.forEach(e => { if (!this.visible(e.s) || !this.visible(e.t)) return; const [x1, y1] = this.toScreen(e.s), [x2, y2] = this.toScreen(e.t);
+      const on = hl && hl.has(e.s.id) && hl.has(e.t.id), touch = hl && (hl.has(e.s.id) || hl.has(e.t.id));
+      g.strokeStyle = on ? e.s.color : touch && this.mode === 'cited' ? e.s.color + '99' : hl ? 'rgba(120,115,150,.10)' : 'rgba(120,115,150,' + (0.18 + .2 * e.w) + ')';
+      g.lineWidth = on ? 2 : touch && this.mode === 'cited' ? 1.4 : 1; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); });
+    const labels = [];
+    this.nodes.forEach(p => { if (!this.visible(p)) return; const [x, y] = this.toScreen(p); let r = this.radius(p); const isH = hl && hl.has(p.id);
+      let alpha = 1; if (hl && !isH) alpha = .28;
+      if (isH && this.mode === 'cited') r *= 2.6; else if (isH) r *= 1.5;
+      g.globalAlpha = alpha;
+      if (isH && this.mode === 'pulse') { const pr = r + 4 + 4 * Math.sin(t * 4 + p.x); g.beginPath(); g.arc(x, y, pr, 0, 7); g.strokeStyle = p.color; g.lineWidth = 1.5; g.stroke(); }
+      if (isH && this.mode === 'cited') { g.beginPath(); g.arc(x, y, r + 5, 0, 7); g.fillStyle = p.color + '33'; g.fill(); }
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = p.color; g.fill();
+      g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.globalAlpha = 1;
+      if ((isH && this.mode === 'cited') || p === this.hover || (!hl && this.k > 1.5)) labels.push([p, x, y, r]); });
+    g.textAlign = 'center'; g.textBaseline = 'bottom';
+    labels.forEach(([p, x, y, r]) => { const big = (hl && hl.has(p.id)) || p === this.hover; g.font = (big ? '600 12.5px ' : '11px ') + 'system-ui,sans-serif';
+      const txt = p.title.length > 48 ? p.title.slice(0, 46) + '…' : p.title; const w = g.measureText(txt).width;
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x - w / 2 - 4, y - r - 20, w + 8, 17); g.fillStyle = '#1d1b2e'; g.fillText(txt, x, y - r - 5); });
+  }
+  bind(){
+    const c = this.c; let start = null, moved = false, pinch = null;
+    const pos = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); this.ptrs.set(e.pointerId, pos(e)); if (this.ptrs.size === 1) { start = pos(e); moved = false; } else if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: this.k}; moved = true; } });
+    c.addEventListener('pointermove', e => { const p = pos(e);
+      if (!this.ptrs.has(e.pointerId)) { const h = this.nodeAt(...p); if (h !== this.hover) { this.hover = h; this.dirty = true; c.style.cursor = h ? 'pointer' : 'grab'; } return; }
+      const prev = this.ptrs.get(e.pointerId); this.ptrs.set(e.pointerId, p);
+      if (this.ptrs.size === 2 && pinch) { const [a, b] = [...this.ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; this.zoomAt(mx, my, pinch.k * d / pinch.d / this.k); return; }
+      if (start && Math.hypot(p[0] - start[0], p[1] - start[1]) > 5) moved = true;
+      if (moved) { this.userMoved = true; this.tx += p[0] - prev[0]; this.ty += p[1] - prev[1]; this.dirty = true; } });
+    const up = e => { const p = pos(e); this.ptrs.delete(e.pointerId); if (this.ptrs.size < 2) pinch = null;
+      if (this.ptrs.size === 0) { if (!moved && start) { const n = this.nodeAt(...p); if (n) openNote(n.id); } start = null; } };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', e => { this.ptrs.delete(e.pointerId); pinch = null; start = null; });
+    c.addEventListener('pointerleave', () => { if (this.hover) { this.hover = null; this.dirty = true; } });
+    c.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pos(e); this.zoomAt(x, y, Math.exp(-e.deltaY * .0015)); }, {passive: false});
+    c.addEventListener('dblclick', () => this.fit());
+  }
+  zoomAt(x, y, f){ this.userMoved = true; const nk = Math.min(Math.max(this.k * f, .15), 6); const [wx, wy] = this.toWorld(x, y); this.k = nk; this.tx = x - this.w / 2 - wx * nk; this.ty = y - this.h / 2 - wy * nk; this.fitPending = false; this.dirty = true; }
+}
+let graphs = [];
+function graphData(){
+  const nodes = NOTES.map(n => ({id: n.id, title: n.title || '(sin título)', cat: n.category || 'sin categoría', color: catColor(n.category)}));
+  const E = {}; const add = (a, b, w) => { const k = a < b ? a + '|' + b : b + '|' + a; E[k] = Math.max(E[k] || 0, w); };
+  NOTES.forEach(n => linksOf(n).forEach(o => add(n.id, o, 1)));
+  const byTag = {}; NOTES.forEach(n => (n.tags || []).forEach(t => (byTag[t] = byTag[t] || []).push(n.id)));
+  Object.values(byTag).forEach(ids => { if (ids.length < 2 || ids.length > 8) return; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) add(ids[i], ids[j], .5); });
+  NOTES.forEach(n => similar(n.id, 2, .16).forEach(([o]) => add(n.id, o, .35)));
+  return {nodes, edges: Object.entries(E).map(([k, w]) => [...k.split('|'), w])};
+}
+
+/* =========================================================
+   Carga y guardado de notas
+   ========================================================= */
+async function loadAll(){ ALL = await DB.all('notes'); (await DB.all('emb')).forEach(e => EMB[e.id] = e); refresh(); }
+function refresh(){
+  NOTES = ALL.filter(n => !n.deleted); BYID = {}; TITLEMAP = {};
+  NOTES.forEach(n => { BYID[n.id] = n; TITLEMAP[norm((n.title || '').trim())] = n.id; });
+  buildIndex(); const gd = graphData(); graphs.forEach(g => g.setData(gd.nodes, gd.edges));
+  renderChips(); renderList(); renderStats(); askModeHint();
+  $('#catList').innerHTML = [...new Set(NOTES.map(n => n.category).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
+}
+async function saveNotes(arr){ await DB.put('notes', arr); arr.forEach(n => { const i = ALL.findIndex(x => x.id === n.id); if (i >= 0) ALL[i] = n; else ALL.push(n); }); refresh(); autoSync(); }
+function makeNote(o){ const now = Date.now(); const content = o.content || '';
+  const tags = [...new Set([...(o.tags || []).map(t => String(t).trim().toLowerCase().replace(/^#/, '')).filter(Boolean), ...hashTags(content)])];
+  return {id: o.id || uid(), title: (o.title || '').trim() || content.split('\n')[0].replace(/^#+\s*/, '').slice(0, 80) || 'Nota sin título', content, category: (o.category || '').trim().toLowerCase(), tags, createdAt: o.createdAt || now, updatedAt: o.updatedAt || now, deleted: false}; }
+
+/* =========================================================
+   Vista: lista de notas
+   ========================================================= */
+let catFilter = '';
+function renderChips(){
+  const counts = {}; NOTES.forEach(n => { const c = n.category || 'sin categoría'; counts[c] = (counts[c] || 0) + 1; });
+  const chips = [`<button class="chip ${catFilter ? '' : 'on'}" data-c="">Todas · ${NOTES.length}</button>`]
+    .concat(Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, k]) => `<button class="chip ${catFilter === c ? 'on' : ''}" data-c="${esc(c)}"><i style="background:${catColor(c)}"></i>${esc(c)} · ${k}</button>`));
+  $('#catChips').innerHTML = chips.join('');
+  $('#catChips').querySelectorAll('.chip').forEach(b => b.onclick = () => { catFilter = b.dataset.c; renderChips(); renderList(); });
+}
+function snippet(text, q){
+  const plain = (text || '').replace(/[#*`>\[\]]/g, '').replace(/\s+/g, ' ').trim(); if (!q) return esc(plain.slice(0, 180));
+  const qt = tokens(q); const words = plain.split(' '); let at = words.findIndex(w => qt.some(t => stem(norm(w).replace(/[^a-z0-9ñ]/g, '')).startsWith(t)));
+  const from = Math.max(0, at - 8); const piece = words.slice(from, from + 30).join(' ');
+  return (from ? '… ' : '') + esc(piece).split(' ').map(w => qt.some(t => t.length > 2 && stem(norm(w).replace(/[^a-z0-9ñ]/g, '')).startsWith(t)) ? `<mark>${w}</mark>` : w).join(' ') + ' …';
+}
+function renderList(){
+  const q = $('#search').value.trim(); let arr = NOTES.slice();
+  if (catFilter) arr = arr.filter(n => (n.category || 'sin categoría') === catFilter);
+  let sc = null; if (q) { sc = bm25(q); const nq = norm(q); arr.forEach(n => { if (norm(n.title).includes(nq)) sc[n.id] = (sc[n.id] || 0) + 5; }); arr = arr.filter(n => sc[n.id]).sort((a, b) => sc[b.id] - sc[a.id]); }
+  else { const s = $('#sort').value; arr.sort(s === 'old' ? (a, b) => a.createdAt - b.createdAt : s === 'az' ? (a, b) => a.title.localeCompare(b.title, 'es') : (a, b) => b.updatedAt - a.updatedAt); }
+  $('#countTxt').textContent = q ? `${arr.length} resultado(s)` : '';
+  if (!NOTES.length) { $('#list').innerHTML = `<div class="empty">Aún no tienes notas.<br><br><button class="btn pri" onclick="editNote()">＋ Crear la primera</button> <button class="btn" onclick="showView('v-settings')">Importar</button></div>`; return; }
+  $('#list').innerHTML = arr.slice(0, 300).map(n => `<div class="item" data-id="${n.id}"><div class="t"><i style="background:${catColor(n.category)}"></i>${esc(n.title)}</div><div class="s">${snippet(n.content, q)}</div><div class="m">${fmtDate(n.createdAt)} ${(n.tags || []).slice(0, 4).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div></div>`).join('') || '<div class="empty">Sin resultados.</div>';
+  $('#list').querySelectorAll('.item').forEach(el => el.onclick = () => openNote(el.dataset.id));
+}
+
+/* =========================================================
+   Ver / editar nota  (enlace permanente: #nota/ID)
+   ========================================================= */
+let current = null;
+function openNote(id){ if (location.hash !== '#nota/' + id) { location.hash = 'nota/' + id; return; } showNote(id); }
+function showNote(id){
+  const n = BYID[id]; if (!n) { toast('Esa nota ya no existe'); return; } current = n;
+  $('#nTitle').textContent = n.title;
+  $('#nMeta').innerHTML = `<span class="catpill"><i style="background:${catColor(n.category)}"></i>${esc(n.category || 'sin categoría')}</span><span>Creada ${fmtDate(n.createdAt)}</span>${n.updatedAt - n.createdAt > 60000 ? `<span>Editada ${fmtDate(n.updatedAt)}</span>` : ''}${(n.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join('')}`;
+  $('#nBody').innerHTML = md(n.content) || '<p class="muted">(vacía)</p>';
+  const out = linksOf(n), back = NOTES.filter(o => linksOf(o).includes(n.id)).map(o => o.id), rel = similar(n.id, 4).map(x => x[0]).filter(x => !out.includes(x) && !back.includes(x));
+  const block = (title, ids) => ids.length ? `<h4>${title}</h4>` + ids.map(i => BYID[i]).filter(Boolean).map(o => `<a href="#nota/${o.id}"><span style="color:${catColor(o.category)}">●</span> ${esc(o.title)} <small>· ${fmtDate(o.createdAt)}</small></a>`).join('') : '';
+  const tk = tasksOfNote(n.id); $('#nConn').innerHTML = (tk.length ? '<h4>Tareas y acuerdos de esta nota</h4>' + tk.map(([k, x]) => `<a href="#tarea/${k}:${esc(x.id)}">✅ ${esc(gTitle(k, x))} <small>· ${esc(x.estatus || '')}${x.vencimiento ? ' · vence ' + esc(fmtDay(x.vencimiento)) : ''}</small></a>`).join('') : '') + block('Enlaza a', out) + block('Mencionada en', back) + block('Notas parecidas', rel);
+  $('#noteSheet').classList.add('open'); $('#noteSheet .panel').scrollTop = 0;
+}
+function closeNote(){ $('#noteSheet').classList.remove('open'); if (location.hash.startsWith('#nota/')) history.replaceState(null, '', location.pathname + location.search); }
+window.addEventListener('hashchange', () => { const m = location.hash.match(/^#nota\/([\w-]+)/), t = location.hash.match(/^#tarea\/([ta]:[\w-]*)/); if (m) showNote(m[1]); else $('#noteSheet').classList.remove('open'); if (t) editTask(t[1]); else $('#taskSheet').classList.remove('open'); });
+$('#nClose').onclick = closeNote;
+$('#noteSheet').onclick = e => { if (e.target.id === 'noteSheet') closeNote(); };
+$('#nCopy').onclick = async () => { const url = location.origin + location.pathname + '#nota/' + current.id; try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch { prompt('Copia el enlace:', url); } };
+$('#nEdit').onclick = () => editNote(current.id);
+
+let editing = null;
+function editNote(id){
+  editing = id ? BYID[id] : null;
+  $('#eTitle').value = editing ? editing.title : ''; $('#eCat').value = editing ? editing.category : (catFilter && catFilter !== 'sin categoría' ? catFilter : '');
+  $('#eTags').value = editing ? (editing.tags || []).join(', ') : ''; $('#eBody').value = editing ? editing.content : '';
+  $('#eDate').textContent = editing ? fmtDate(editing.createdAt) : 'hoy'; $('#eDelete').hidden = !editing;
+  $('#editSheet').classList.add('open'); setTimeout(() => (editing ? $('#eBody') : $('#eTitle')).focus(), 50);
+}
+window.editNote = editNote;
+$('#fab').onclick = () => $('#v-tasks').classList.contains('active') ? editTask((gKind === 'tareas' ? 't' : 'a') + ':') : editNote();
+$('#eCancel').onclick = () => { stopDictation(); $('#editSheet').classList.remove('open'); };
+$('#eSave').onclick = async () => {
+  stopDictation();
+  const content = $('#eBody').value, title = $('#eTitle').value;
+  if (!content.trim() && !title.trim()) { toast('La nota está vacía'); return; }
+  const n = makeNote({id: editing?.id, title, content, category: $('#eCat').value, tags: $('#eTags').value.split(','), createdAt: editing?.createdAt, updatedAt: Date.now()});
+  const dup = NOTES.find(o => o.id !== n.id && norm(o.title) === norm(n.title)); if (dup && !confirm(`Ya existe una nota llamada “${dup.title}”. ¿Guardar de todos modos?`)) return;
+  await saveNotes([n]); $('#editSheet').classList.remove('open'); toast('Nota guardada'); openNote(n.id); showNote(n.id);
+};
+$('#eDelete').onclick = async () => { if (!editing || !confirm('¿Eliminar esta nota?')) return; await saveNotes([{...editing, deleted: true, updatedAt: Date.now()}]); $('#editSheet').classList.remove('open'); closeNote(); toast('Nota eliminada'); };
+
+/* =========================================================
+   Dictado por voz
+   ========================================================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, recBtn = null;
+function dictate(target, btn){
+  if (!SR) { toast('Tu navegador no permite dictado aquí; usa el micrófono del teclado.'); return; }
+  if (rec) { stopDictation(); return; }
+  rec = new SR(); rec.lang = 'es-MX'; rec.continuous = true; rec.interimResults = false; recBtn = btn; btn.classList.add('rec');
+  rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { const t = e.results[i][0].transcript.trim(); target.value += (target.value && !/\s$/.test(target.value) ? ' ' : '') + t; } };
+  rec.onend = () => { btn.classList.remove('rec'); rec = null; }; rec.onerror = e => { if (e.error !== 'aborted') toast('Dictado: ' + e.error); };
+  rec.start();
+}
+function stopDictation(){ if (rec) { rec.stop(); rec = null; } if (recBtn) recBtn.classList.remove('rec'); }
+$('#eMic').onclick = () => dictate($('#eBody'), $('#eMic'));
+$('#qMic').onclick = () => dictate($('#q'), $('#qMic'));
+
+/* =========================================================
+   Gemini (IA)
+   ========================================================= */
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+async function gemini(system, user){
+  const r = await fetch(`${API}/models/${encodeURIComponent(S.model)}:generateContent?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {temperature: .2}})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const m = j.error?.message || r.statusText; if (r.status === 429) throw new Error('Llegaste al límite gratuito por minuto de Gemini. Espera un momento y vuelve a preguntar.'); if (r.status === 404) throw new Error(`El modelo “${S.model}” no está disponible. Ve a Ajustes → Detectar modelos.`); throw new Error(m); }
+  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+}
+async function embed(texts, taskType){
+  const out = [];
+  for (let i = 0; i < texts.length; i += 50) {
+    const chunk = texts.slice(i, i + 50);
+    const r = await fetch(`${API}/models/${encodeURIComponent(S.embModel)}:batchEmbedContents?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({requests: chunk.map(t => ({model: 'models/' + S.embModel, content: {parts: [{text: t.slice(0, 7000)}]}, taskType, outputDimensionality: 768}))})});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error?.message || r.statusText);
+    j.embeddings.forEach(e => { const v = e.values, n = Math.hypot(...v) || 1; out.push(v.map(x => x / n)); });
+    if (texts.length > 50) await new Promise(r => setTimeout(r, 400));
+  }
+  return out;
+}
+const noteText = n => `${n.title}\n${n.category || ''} ${(n.tags || []).join(' ')}\n${n.content}`;
+async function indexEmbeddings(showProgress){
+  const todo = NOTES.filter(n => !EMB[n.id] || EMB[n.id].hash !== hashStr(noteText(n)));
+  if (!todo.length) { updEmbInfo(); return 0; }
+  const prog = $('#embProg'), bar = prog.querySelector('b'); if (showProgress) prog.style.display = 'block';
+  for (let i = 0; i < todo.length; i += 50) {
+    const part = todo.slice(i, i + 50); const vecs = await embed(part.map(noteText), 'RETRIEVAL_DOCUMENT');
+    const recs = part.map((n, k) => ({id: n.id, hash: hashStr(noteText(n)), vec: vecs[k]})); await DB.put('emb', recs); recs.forEach(r => EMB[r.id] = r);
+    bar.style.width = Math.round(Math.min(i + 50, todo.length) / todo.length * 100) + '%';
+  }
+  setTimeout(() => prog.style.display = 'none', 800); updEmbInfo(); return todo.length;
+}
+function updEmbInfo(){ const k = NOTES.filter(n => EMB[n.id] && EMB[n.id].hash === hashStr(noteText(n))).length; $('#embInfo').textContent = `${k} de ${NOTES.length} notas indexadas`; }
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+
+/* =========================================================
+   Preguntar
+   ========================================================= */
+function askModeHint(){
+  $('#askMode').innerHTML = !NOTES.length ? 'Todavía no hay notas. Crea una con ＋ o importa las tuyas en Ajustes.' :
+    S.key ? `IA activa (${esc(S.model)})${S.semantic ? ' · búsqueda semántica' : ''} · ${NOTES.length} notas` :
+    `Modo buscador (sin IA) · ${NOTES.length} notas · <a href="#" onclick="showView('v-settings');return false">agrega tu clave gratuita de Gemini</a> para respuestas redactadas`;
+}
+async function retrieve(q){
+  const b = bm25(q), nq = norm(q); NOTES.forEach(n => { if (nq.length > 3 && norm(n.title).includes(nq)) b[n.id] = (b[n.id] || 0) + 6; });
+  const bmax = Math.max(0, ...Object.values(b)) || 1; const score = {};
+  NOTES.forEach(n => score[n.id] = (b[n.id] || 0) / bmax);
+  let semantic = false;
+  if (S.semantic && S.key) {
+    try { await indexEmbeddings(false); const [qv] = await embed([q], 'RETRIEVAL_QUERY');
+      const cs = NOTES.map(n => EMB[n.id] ? dot(qv, EMB[n.id].vec) : 0), lo = Math.min(...cs), hi = Math.max(...cs);
+      NOTES.forEach((n, i) => score[n.id] = .4 * score[n.id] + .6 * (hi > lo ? (cs[i] - lo) / (hi - lo) : 0)); semantic = true;
+    } catch (e) { console.warn(e); toast('Búsqueda semántica no disponible: ' + e.message, 4000); }
+  }
+  // vecinos enlazados de las 5 mejores suben un poco
+  const ranked = NOTES.slice().sort((x, y) => score[y.id] - score[x.id]);
+  ranked.slice(0, 5).forEach(n => linksOf(n).forEach(o => { score[o] = (score[o] || 0) + .15 * score[n.id]; }));
+  ranked.sort((x, y) => score[y.id] - score[x.id]);
+  const total = NOTES.reduce((a, n) => a + n.content.length + n.title.length, 0);
+  const useAll = S.key && total <= 120000;
+  const cands = useAll ? ranked : ranked.filter(n => semantic || score[n.id] > 0).slice(0, S.K);
+  return {cands, score, all: useAll};
+}
+let askTimer = null;
+function setStatus(txt, busy){ const s = $('#askStatus'); s.hidden = !txt; s.classList.toggle('busy', !!busy); $('#askStatusTxt').textContent = txt; }
+async function ask(qIn){
+  const q = (qIn ?? $('#q').value).trim(); if (!q) { $('#q').focus(); return; }
+  if (!NOTES.length && !G.tareas.length && !G.acuerdos.length) { toast('Primero agrega o importa notas'); return; }
+  stopDictation(); $('#q').value = q; const btn = $('#askBtn'); btn.disabled = true;
+  const t0 = performance.now(); let nC = 0;
+  setStatus('Buscando en tus notas…', true);
+  askTimer = setInterval(() => setStatus(`Pensando… ${Math.round((performance.now() - t0) / 1000)} s · ${nC} notas candidatas`, true), 500);
+  $('#answer').hidden = true;
+  try {
+    const {cands, all} = await retrieve(q); const gctx = gestorContext(q); nC = cands.length + gctx.length;
+    askGraph.highlight(cands.slice(0, Math.min(cands.length, S.K)).map(n => n.id), 'pulse');
+    if (!cands.length && !gctx.length) { finish(t0, []); renderAnswer(q, '<p>No encontré notas que hablen de eso. Prueba con otras palabras' + (S.key ? ' o activa la búsqueda semántica en Ajustes.' : ', o agrega tu clave de Gemini para que entienda sinónimos.') + '</p>', []); return; }
+    if (!S.key) { const qt = new Set(tokens(q)); const gt = gctx.map(([k, x]) => [k, x, tokens(Object.values(x).join(' ')).filter(t => qt.has(t)).length]).filter(r => r[2]).sort((a, b) => b[2] - a[2]).slice(0, 4).map(r => r[0] + ':' + r[1].id);
+      const top = cands.filter(n => bm25(q)[n.id]).slice(0, 5).map(n => n.id).concat(gt); finish(t0, top, true);
+      renderAnswer(q, top.length ? '<p>Esto es lo que mejor coincide con tu pregunta:</p>' : '<p>No encontré coincidencias. Agrega tu clave de Gemini para que entienda sinónimos.</p>', top, true); saveHist(q, '', top); return; }
+    const per = all ? 6000 : 3500;
+    const ctx = cands.map(n => `<nota id="${n.id}" titulo="${n.title.replace(/"/g, "'")}" categoria="${n.category || ''}" fecha="${new Date(n.createdAt).toISOString().slice(0, 10)}"${n.tags?.length ? ` etiquetas="${n.tags.join(', ')}"` : ''}>\n${n.content.slice(0, per)}\n</nota>`).join('\n\n');
+    const sys = `Eres el “cerebro digital” personal${S.name ? ' de ' + S.name : ''}. Respondes ÚNICAMENTE con lo que dicen sus notas.
+Reglas:
+1. Después de cada afirmación pon la referencia de la nota de donde sale, con el formato exacto [[n:ID]] (usa el id del atributo de la nota). Puedes citar varias.
+2. No inventes datos, cifras ni fechas que no estén en las notas. Si las notas no contienen la respuesta, dilo con claridad y, si aplica, indica qué notas se acercan.
+3. Si encuentras notas que se contradicen o que cambiaron con el tiempo, menciónalo con sus fechas.
+4. Responde en español de México, claro y breve (máximo ~180 palabras salvo que pidan detalle). Puedes usar viñetas con "- ".
+5. No repitas la pregunta ni agregues introducciones.
+6. También tienes sus TAREAS y ACUERDOS DE COMITÉ del Gestor de Tareas. Cítalos con [[t:ID]] o [[a:ID]] (el id del atributo). Hoy es ${today()}: si algo tiene fecha de vencimiento anterior a hoy y no está Completada, está vencido.`;
+    const txt = await gemini(sys, `NOTAS (${cands.length}):\n\n${ctx}${gctx.length ? `\n\nTAREAS Y ACUERDOS (${gctx.length}):\n${gestorPrompt(gctx)}` : ''}\n\nPREGUNTA: ${q}`);
+    const cited = [...new Set([...txt.matchAll(/\[\[([nta]):([\w-]+)\]\]/g)].map(m => m[1] === 'n' ? m[2] : m[1] + ':' + m[2]).filter(id => id.includes(':') ? gFind(id) : BYID[id]))];
+    finish(t0, cited); renderAnswer(q, citeHtml(txt), cited); saveHist(q, txt, cited);
+  } catch (e) { clearInterval(askTimer); setStatus('Error', false); askGraph.highlight(null); renderAnswer(q, `<p style="color:var(--bad)">${esc(e.message)}</p>`, []); }
+  finally { btn.disabled = false; }
+}
+function finish(t0, ids, local){ clearInterval(askTimer); const s = ((performance.now() - t0) / 1000).toFixed(1); setStatus(`${local ? 'Encontrado' : 'Contestado'} en ${s} s · ${(() => { const t = ids.filter(i => i.includes(':')).length, n = ids.length - t; return [n && `${n} nota${n === 1 ? '' : 's'}`, t && `${t} tarea${t === 1 ? '' : 's'}`].filter(Boolean).join(' + ') || '0 notas'; })()} ${local ? 'relevantes' : 'citadas'}`, false); const nids = ids.filter(i => !i.includes(':')); askGraph.highlight(nids.length ? nids : null, 'cited'); }
+function citeHtml(txt){
+  const marks = []; const t = txt.replace(/\[\[([nta]):([\w-]+)\]\]/g, (m, k, id) => { marks.push(k === 'n' ? id : k + ':' + id); return `\u0001${marks.length - 1}\u0001`; });
+  const short = s => esc(s.length > 34 ? s.slice(0, 32) + '…' : s);
+  return md(t).replace(/\u0001(\d+)\u0001/g, (m, i) => { const key = marks[i];
+    if (key.includes(':')) { const x = gFind(key); return x ? `<a class="cite task" href="#tarea/${key}" title="${esc(gTitle(key[0], x))}">✅ ${short(gTitle(key[0], x))}</a>` : ''; }
+    const n = BYID[key]; return n ? `<a class="cite" href="#nota/${n.id}" title="${esc(n.title)}">🔗 ${short(n.title)}</a>` : ''; });
+}
+function renderAnswer(q, html, ids, local){
+  $('#answerBody').innerHTML = html;
+  $('#citedList').innerHTML = ids.map(id => { if (!id.includes(':')) return null; const x = gFind(id); return x ? `<a class="cited task" href="#tarea/${id}"><span>✅</span><span><div class="t">${esc(gTitle(id[0], x))}</div><div class="small muted">${id[0] === 't' ? 'Tarea' : 'Acuerdo'} #${esc(x.id)} · ${esc(x.estatus || '')}${x.vencimiento ? ' · vence ' + esc(fmtDay(x.vencimiento)) : ''}${x.responsable ? ' · ' + esc(x.responsable) : ''}</div></span><span class="ok" style="${isLate(x) ? 'color:var(--bad)' : ''}">${isLate(x) ? '⚠ vencida' : '✔ tarea'}</span></a>` : ''; }).filter(Boolean).join('') + ids.map(id => BYID[id]).filter(Boolean).map(n => `<a class="cited" href="#nota/${n.id}"><span>📄</span><span><div class="t">${esc(n.title)}</div><div class="small muted">${esc(n.category || 'sin categoría')} · ${fmtDate(n.createdAt)}</div>${local ? `<div class="small" style="margin-top:3px">${snippet(n.content, q)}</div>` : ''}</span><span class="ok">✔ exacta</span></a>`).join('');
+  $('#answer').hidden = false;
+}
+function saveHist(q, txt, ids){ const h = JSON.parse(localStorage.getItem('cd_hist') || '[]').filter(x => x.q !== q); h.unshift({q, txt, ids, at: Date.now()}); localStorage.setItem('cd_hist', JSON.stringify(h.slice(0, 15))); renderHist(); }
+function renderHist(){ const h = JSON.parse(localStorage.getItem('cd_hist') || '[]'); $('#hist').innerHTML = h.length ? '<h4>Preguntas recientes</h4>' + h.map((x, i) => `<button data-i="${i}">${esc(x.q)}</button>`).join('') : '';
+  $('#hist').querySelectorAll('button').forEach(b => b.onclick = () => { const x = h[b.dataset.i]; $('#q').value = x.q; if (x.txt) { renderAnswer(x.q, citeHtml(x.txt), x.ids.filter(i => i.includes(':') ? gFind(i) : BYID[i])); setStatus(`Respuesta guardada · ${x.ids.length} notas citadas`); askGraph.highlight(x.ids, 'cited'); } else ask(x.q); window.scrollTo({top: 0, behavior: 'smooth'}); }); }
+$('#askBtn').onclick = () => ask();
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } });
+
+/* =========================================================
+   Sincronización con Google Sheets (Apps Script)
+   ========================================================= */
+let syncing = false;
+async function sync(silent){
+  if (!S.gasUrl || !S.token) { if (!silent) toast('Configura la URL y el token de Apps Script'); return; }
+  if (syncing) return; syncing = true; badge('⟳ Sincronizando…');
+  try {
+    const r = await fetch(S.gasUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'sync', token: S.token, notes: ALL})});
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Respuesta inválida');
+    ALL = j.notes.map(n => ({...n, tags: Array.isArray(n.tags) ? n.tags : String(n.tags || '').split(',').map(s => s.trim()).filter(Boolean)}));
+    await DB.clear('notes'); await DB.put('notes', ALL); refresh();
+    const t = new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit'}); badge('☁︎ ' + t); $('#syncInfo').textContent = 'Última sincronización: ' + t; if (!silent) toast('Sincronizado con Google Sheets');
+  } catch (e) { badge('☁︎ sin conexión'); if (!silent) toast('No se pudo sincronizar: ' + e.message, 4000); }
+  finally { syncing = false; }
+}
+const autoSync = debounce(() => sync(true), 2500);
+function badge(t){ const b = $('#syncBadge'); b.hidden = !S.gasUrl; b.textContent = t; }
+$('#syncBadge').onclick = () => sync(false);
+$('#syncNow').onclick = async () => { readSettings(); await sync(false); loadGestor(true); };
+
+/* =========================================================
+   Importar / exportar
+   ========================================================= */
+function parseFrontmatter(txt){
+  const m = txt.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/); if (!m) return {meta: {}, body: txt};
+  const meta = {}; let lastKey = null;
+  m[1].split('\n').forEach(l => { let k; if ((k = l.match(/^([\wñáéíóú-]+):\s*(.*)$/i))) { lastKey = norm(k[1]); meta[lastKey] = k[2].replace(/^\[|\]$/g, '').trim(); } else if (lastKey && /^\s*-\s+/.test(l)) meta[lastKey] = (meta[lastKey] ? meta[lastKey] + ',' : '') + l.replace(/^\s*-\s+/, ''); });
+  return {meta, body: txt.slice(m[0].length)};
+}
+async function importFiles(files){
+  const arr = [...files].filter(f => /\.(md|markdown|txt)$/i.test(f.name)); if (!arr.length) { toast('No encontré archivos .md o .txt'); return; }
+  const notes = [];
+  for (const f of arr) {
+    const raw = await f.text(); const {meta, body} = parseFrontmatter(raw);
+    const h1 = body.match(/^#\s+(.+)$/m); const path = (f.webkitRelativePath || '').split('/');
+    const folder = path.length > 2 ? path[path.length - 2] : '';
+    const title = (meta.title || meta.titulo || f.name.replace(/\.(md|markdown|txt)$/i, '')).replace(/^["']|["']$/g, '') || (h1 && h1[1]);
+    const created = Date.parse(meta.created || meta.fecha || meta.date || '') || f.lastModified || Date.now();
+    notes.push(makeNote({title, content: body.trim(), category: meta.categoria || meta.category || folder, tags: String(meta.tags || meta.etiquetas || '').split(','), createdAt: created, updatedAt: Date.now()}));
+  }
+  // evitar duplicados por título: actualiza la existente
+  notes.forEach(n => { const ex = NOTES.find(o => norm(o.title) === norm(n.title)); if (ex) { n.id = ex.id; n.createdAt = ex.createdAt; } });
+  await saveNotes(notes); toast(`${notes.length} nota(s) importada(s)`); showView('v-notes');
+}
+$('#impMd').onclick = () => $('#fMd').click(); $('#impDir').onclick = () => $('#fDir').click(); $('#impJson').onclick = () => $('#fJson').click();
+$('#fMd').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
+$('#fDir').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
+$('#fJson').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()); const arr = (Array.isArray(j) ? j : j.notes || []).filter(n => n && n.id);
+    const merged = arr.filter(n => { const ex = ALL.find(o => o.id === n.id); return !ex || (n.updatedAt || 0) > (ex.updatedAt || 0); });
+    await saveNotes(merged); toast(`Respaldo restaurado: ${merged.length} nota(s) nuevas o más recientes`);
+  } catch (err) { toast('Archivo no válido: ' + err.message); }
+};
+$('#expJson').onclick = () => download(`cerebro-digital-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({app: 'Cerebro Digital', exported: new Date().toISOString(), notes: ALL}, null, 1));
+$('#expMd').onclick = () => download(`cerebro-digital-${new Date().toISOString().slice(0, 10)}.md`, NOTES.map(n => `---\ntitulo: ${n.title}\ncategoria: ${n.category}\ntags: [${(n.tags || []).join(', ')}]\nfecha: ${new Date(n.createdAt).toISOString().slice(0, 10)}\n---\n# ${n.title}\n\n${n.content}\n`).join('\n\n'), 'text/markdown');
+$('#wipe').onclick = async () => { if (!confirm('¿Borrar TODAS las notas de este dispositivo? (Si sincronizas, también se marcarán como eliminadas en Google Sheets.)')) return; const now = Date.now(); await saveNotes(NOTES.map(n => ({...n, deleted: true, updatedAt: now}))); toast('Notas eliminadas'); };
+
+/* =========================================================
+   Notas de ejemplo (para probar la app)
+   ========================================================= */
+const SAMPLE = [
+  ['Ciclo PHVA', 'calidad', 'mejora', 'Planear, Hacer, Verificar, Actuar. Toda mejora se trabaja en ciclos cortos: primero se planea con una meta medible, se prueba a pequeña escala, se verifica con datos y se estandariza lo que funcionó.\n\nSe complementa con [[Los 5 porqués]] para entender la causa antes de planear.'],
+  ['Los 5 porqués', 'calidad', 'causa raíz, análisis', 'Preguntar “¿por qué?” varias veces hasta llegar a una causa sobre la que se pueda actuar. Funciona mejor en equipo y con hechos, no con suposiciones.\n\nCuando hay muchas causas posibles conviene pasar a un [[Diagrama de Ishikawa]].'],
+  ['Diagrama de Ishikawa', 'calidad', 'causa raíz, análisis', 'Espina de pescado: el problema a la derecha y las causas agrupadas en categorías (métodos, personas, equipo, materiales, entorno, medición). Sirve para no quedarse con la primera explicación.\n\nRelacionado: [[Los 5 porqués]], [[Modelo del queso suizo]].'],
+  ['Modelo del queso suizo', 'seguridad del paciente', 'eventos adversos', 'Los eventos adversos ocurren cuando se alinean los “agujeros” de varias barreras. Por eso la pregunta útil no es ¿quién falló? sino ¿qué barreras fallaron y por qué?\n\nVer [[Cultura justa]] y [[Listas de verificación como barrera]].'],
+  ['Cultura justa', 'seguridad del paciente', 'eventos adversos, liderazgo', 'Distinguir error humano, conducta de riesgo y conducta temeraria. Al error se responde apoyando; a la conducta de riesgo, entrenando; solo a la temeraria, sancionando. Sin esto la gente deja de reportar.'],
+  ['Listas de verificación como barrera', 'seguridad del paciente', 'barreras', 'Una lista de verificación funciona si es corta, se lee en voz alta y alguien tiene autoridad para detener el proceso cuando falta un punto. Si se llena al final “para cumplir”, deja de ser barrera.\n\nEs una de las capas del [[Modelo del queso suizo]].'],
+  ['Indicadores de estructura, proceso y resultado', 'calidad', 'indicadores', 'Clasificación de Donabedian: estructura (con qué contamos), proceso (qué hacemos y cómo) y resultado (qué le pasa al paciente). Un buen tablero mezcla los tres.\n\nSe revisan en el paso Verificar del [[Ciclo PHVA]].'],
+  ['Matriz de Eisenhower', 'productividad', 'prioridades', 'Urgente/importante: hacer; importante/no urgente: agendar; urgente/no importante: delegar; ni lo uno ni lo otro: eliminar. La mayor parte del valor está en el cuadrante importante y no urgente.'],
+  ['Regla de los 2 minutos', 'productividad', 'hábitos', 'Si algo toma menos de dos minutos, hacerlo de inmediato en lugar de anotarlo. Para hábitos nuevos: empezar con una versión que tome dos minutos.\n\nVer [[Matriz de Eisenhower]].'],
+  ['Notas atómicas', 'aprendizaje', 'cerebro digital', 'Una idea por nota, con un título que la diga completa. Así se pueden enlazar entre sí con [[Título]] y reutilizar.\n\nEs la base de este cerebro digital junto con la [[Técnica Feynman]].'],
+  ['Técnica Feynman', 'aprendizaje', 'cerebro digital', 'Para entender algo: explícalo con palabras simples como si fuera para alguien que no sabe del tema; donde te trabes, ahí está el hueco. Escribir la explicación en una nota deja el aprendizaje guardado.'],
+  ['Repetición espaciada', 'aprendizaje', 'memoria', 'Repasar justo antes de olvidar: al día siguiente, a los 3 días, a la semana, al mes. Releer no es lo mismo que recordar; conviene preguntarse a uno mismo.'],
+  ['Idea: tablero de pendientes por comité', 'ideas', 'comités, seguimiento', 'Tener en un solo lugar los acuerdos de cada comité con responsable, fecha y estado, para revisarlos al inicio de cada sesión. Podría alimentarse de las minutas.\n\nAplicar el [[Ciclo PHVA]] a los acuerdos que se repiten.'],
+  ['Comunicar malas noticias', 'liderazgo', 'comunicación', 'Decirlo pronto, en persona y con datos; separar el hecho de la interpretación; terminar con el siguiente paso concreto. Retrasar una mala noticia casi siempre la empeora.\n\nVer [[Cultura justa]].']
+];
+$('#loadSample').onclick = async () => {
+  const base = Date.now() - 400 * 86400000;
+  const notes = SAMPLE.map(([t, c, tags, body], i) => makeNote({title: t, category: c, tags: tags.split(','), content: body, createdAt: base + i * 27 * 86400000, updatedAt: base + i * 27 * 86400000}))
+    .filter(n => !NOTES.some(o => norm(o.title) === norm(n.title)));
+  await saveNotes(notes); toast(`${notes.length} notas de ejemplo cargadas`); showView('v-ask');
+};
+
+/* =========================================================
+   Ajustes
+   ========================================================= */
+function fillSettings(){ $('#sName').value = S.name; $('#sKey').value = S.key; $('#sModel').value = S.model; $('#sSemantic').checked = S.semantic; $('#sK').value = S.K; $('#sGas').value = S.gasUrl; $('#sToken').value = S.token; }
+function readSettings(){ S.name = $('#sName').value.trim(); S.key = $('#sKey').value.trim(); S.model = $('#sModel').value.trim() || 'gemini-2.5-flash'; S.semantic = $('#sSemantic').checked; S.K = Math.min(80, Math.max(5, +$('#sK').value || 25)); S.gasUrl = $('#sGas').value.trim(); S.token = $('#sToken').value.trim(); saveS(); askModeHint(); if (!S.gasUrl) badge(''); else if ($('#syncBadge').hidden) badge('☁︎ Sheets'); }
+['#sName','#sKey','#sModel','#sSemantic','#sK','#sGas','#sToken'].forEach(s => $(s).addEventListener('change', readSettings));
+$('#detectModels').onclick = async () => {
+  readSettings(); if (!S.key) { toast('Primero pega tu clave'); return; }
+  try { const r = await fetch(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message);
+    const gen = j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name)).map(m => m.name.replace('models/', ''));
+    const emb = j.models.filter(m => (m.supportedGenerationMethods || []).includes('embedContent')).map(m => m.name.replace('models/', ''));
+    if (emb.length && !emb.includes(S.embModel)) { S.embModel = emb.find(x => /gemini-embedding/.test(x)) || emb[0]; saveS(); }
+    const sel = $('#modelList'); sel.innerHTML = '<option value="">— Elige un modelo —</option>' + gen.map(g => `<option ${g === S.model ? 'selected' : ''}>${g}</option>`).join(''); sel.hidden = false;
+    sel.onchange = () => { if (sel.value) { $('#sModel').value = sel.value; readSettings(); toast('Modelo: ' + sel.value); } };
+    toast(`Clave válida · ${gen.length} modelos disponibles`);
+  } catch (e) { toast('Clave no válida: ' + e.message, 4000); }
+};
+$('#indexNow').onclick = async () => { readSettings(); if (!S.key) { toast('Primero pega tu clave de Gemini'); return; } try { const n = await indexEmbeddings(true); toast(n ? `${n} nota(s) indexadas` : 'Todo está al día'); } catch (e) { toast('Error al indexar: ' + e.message, 4000); } };
+function renderStats(){ const cats = new Set(NOTES.map(n => n.category || 'sin categoría')); const oldest = Math.min(...NOTES.map(n => n.createdAt));
+  $('#stats').textContent = NOTES.length ? `${NOTES.length} notas · ${cats.size} categorías · la más antigua es del ${fmtDate(oldest)}. Se guardan en este navegador${S.gasUrl ? ' y en tu Google Sheets' : ''}.` : 'Sin notas todavía.'; updEmbInfo(); }
+
+/* =========================================================
+   Navegación
+   ========================================================= */
+function showView(id){ document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === id)); document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === id)); $('#fab').hidden = id === 'v-settings'; graphs.forEach(g => { g.resize(); g.dirty = true; }); window.scrollTo(0, 0); }
+window.showView = showView;
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showView(b.dataset.v));
+$('#search').addEventListener('input', debounce(renderList, 150)); $('#sort').onchange = renderList;
+
+/* =========================================================
+   Gestor de Tareas y Acuerdos (misma hoja de Google Sheets)
+   ========================================================= */
+let G = JSON.parse(localStorage.getItem('cd_gestor') || '{"tareas":[],"acuerdos":[]}');
+let gKind = 'tareas', gFilter = 'abiertas';
+const ESTATUS = ['Pendiente', 'En Progreso', 'En Revisión', 'Bloqueada', 'Completada'];
+const EST_ACU = ['Pendiente', 'En Progreso', 'Completada'];
+const FRECS = ['Semanal', 'Quincenal', 'Mensual', 'Trimestral', 'Anual'];
+const PRIOR = ['Alta', 'Media', 'Baja'];
+const TIPOS = ['MOCEBPASS', 'Comité', 'Indicadores', 'Mejora', 'Administrativo'];
+const today = () => new Date().toLocaleDateString('en-CA');
+const isOpen = x => norm(x.estatus) !== 'completada';
+const isLate = x => isOpen(x) && x.vencimiento && /^\d{4}-\d{2}-\d{2}$/.test(x.vencimiento) && x.vencimiento < today();
+const gTitle = (k, x) => k === 't' ? (x.titulo || '(sin título)') : (x.acuerdo || '(sin texto)');
+const gFind = key => { const [k, id] = key.split(':'); return (k === 't' ? G.tareas : G.acuerdos).find(x => String(x.id) === id); };
+function fmtDay(s){ if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return s || ''; const [y, m, d] = s.split('-'); return new Date(+y, m - 1, +d).toLocaleDateString('es-MX', {day: '2-digit', month: 'short', year: 'numeric'}); }
+async function gPost(body){
+  if (!S.gasUrl || !S.token) throw new Error('Conecta tu Apps Script en Ajustes');
+  const r = await fetch(S.gasUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({token: S.token, ...body})});
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Respuesta inválida'); return j;
+}
+async function loadGestor(silent){
+  if (!S.gasUrl || !S.token) { renderTasks(); return; }
+  try { const j = await gPost({action: 'gestor_list'}); G = {tareas: j.tareas || [], acuerdos: j.acuerdos || [], servicios: j.servicios || [], comites: j.comites || []}; localStorage.setItem('cd_gestor', JSON.stringify(G)); renderTasks(); if (!silent) toast(`${G.tareas.length} tareas · ${G.acuerdos.length} acuerdos`); }
+  catch (e) { if (!silent) toast('No se pudo leer el Gestor: ' + e.message, 4000); renderTasks(); }
+}
+function renderTasks(){
+  document.querySelectorAll('#v-tasks .seg button').forEach(b => b.classList.toggle('on', b.dataset.k === gKind));
+  const arr = gKind === 'tareas' ? G.tareas : G.acuerdos, k = gKind === 'tareas' ? 't' : 'a';
+  const counts = {abiertas: arr.filter(isOpen).length, vencidas: arr.filter(isLate).length};
+  ESTATUS.forEach(s => counts[s] = arr.filter(x => norm(x.estatus) === norm(s)).length); counts.todas = arr.length;
+  const labels = {abiertas: 'Abiertas', vencidas: '⚠ Vencidas', todas: 'Todas'};
+  $('#tChips').innerHTML = ['abiertas', 'vencidas', ...ESTATUS, 'todas'].map(f => `<button class="chip ${gFilter === f ? 'on' : ''}" data-f="${f}">${labels[f] || f} · ${counts[f]}</button>`).join('');
+  $('#tChips').querySelectorAll('.chip').forEach(b => b.onclick = () => { gFilter = b.dataset.f; renderTasks(); });
+  let list = arr.filter(x => gFilter === 'todas' ? true : gFilter === 'abiertas' ? isOpen(x) : gFilter === 'vencidas' ? isLate(x) : norm(x.estatus) === norm(gFilter));
+  const q = norm($('#tSearch').value.trim()); if (q) list = list.filter(x => norm(Object.values(x).join(' ')).includes(q));
+  const pr = {alta: 0, media: 1, baja: 2};
+  list.sort((a, b) => (isLate(b) - isLate(a)) || ((pr[norm(a.prioridad)] ?? 3) - (pr[norm(b.prioridad)] ?? 3)) || String(a.vencimiento || '9').localeCompare(String(b.vencimiento || '9')));
+  $('#tInfo').innerHTML = !S.gasUrl ? 'Para ver y editar tu Gestor de Tareas, conecta tu Apps Script en <a href="#" onclick="showView(\'v-settings\');return false">Ajustes</a>.' : `${list.length} ${gKind}`;
+  $('#tList').innerHTML = list.map(x => {
+    const late = isLate(x), nota = x.nota && BYID[x.nota];
+    return `<div class="item task ${late ? 'late' : ''}" data-key="${k}:${esc(x.id)}">
+      <div class="t"><span class="tid">#${esc(x.id)}</span>${esc(gTitle(k, x))}</div>
+      <div class="m">${[x.servicio, x.comite, x.sesion && 'Sesión ' + x.sesion, x.responsable].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="pills"><span class="pill st-${norm(x.estatus).replace(/\s/g, '')}">${esc(x.estatus || 'Sin estatus')}</span>${x.prioridad ? `<span class="pill pr-${norm(x.prioridad)}">${esc(x.prioridad)}</span>` : ''}${x.tipo ? `<span class="pill">${esc(x.tipo)}</span>` : ''}${x.recurrente ? `<span class="pill">🔁 ${esc(x.frecuencia || 'Recurrente')}</span>` : ''}${x.vencimiento ? `<span class="pill ${late ? 'late' : ''}">${late ? '⚠ venció' : 'vence'} ${esc(fmtDay(x.vencimiento))}</span>` : ''}${nota ? `<span class="pill">📄 ${esc(nota.title.slice(0, 30))}</span>` : ''}</div>
+    </div>`; }).join('') || `<div class="empty">${S.gasUrl ? 'Nada por aquí.' : ''}</div>`;
+  $('#tList').querySelectorAll('.item').forEach(el => el.onclick = () => openTask(el.dataset.key));
+}
+function openTask(key){ if (location.hash !== '#tarea/' + key) { location.hash = 'tarea/' + key; return; } editTask(key); }
+let tEditing = null;
+function opts(list, cur){ const all = [...new Set([...list, cur].filter(Boolean))]; return all.map(o => `<option ${norm(o) === norm(cur || '') ? 'selected' : ''}>${esc(o)}</option>`).join(''); }
+function dl(id, field, src){ return `<datalist id="${id}">${[...new Set(src.map(x => x[field]).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('')}</datalist>`; }
+function editTask(key, preset){
+  const [k, id] = key.split(':'); const x = id ? gFind(key) : null;
+  if (id && !x) { toast('No encontré esa ' + (k === 't' ? 'tarea' : 'acuerdo') + '; actualiza la lista'); return; }
+  tEditing = {k, id: x ? x.id : '', base: x || {}}; const v = Object.assign({estatus: 'Pendiente', prioridad: 'Media'}, preset || {}, x || {});
+  const all = [...G.tareas, ...G.acuerdos];
+  const f = (lbl, html) => `<div><label class="f">${lbl}</label>${html}</div>`;
+  const inp = (n, val, extra = '') => `<input type="text" data-f="${n}" value="${esc(val || '')}" ${extra}>`;
+  let html = k === 't'
+    ? f('Título', inp('titulo', v.titulo)) + `<div class="grid2">${f('Servicio', `<select data-f="servicio">${opts(G.servicios || [], v.servicio)}</select>`)}${f('Responsable', inp('responsable', v.responsable, 'list="dlResp"'))}${f('Tipo', `<select data-f="tipo"><option value=""></option>${opts([...TIPOS, ...G.tareas.map(t => t.tipo)], v.tipo)}</select>`)}${f('Prioridad', `<select data-f="prioridad">${opts(PRIOR, v.prioridad)}</select>`)}${f('Estatus', `<select data-f="estatus">${opts(ESTATUS, v.estatus)}</select>`)}${f('Vencimiento', `<input type="date" data-f="vencimiento" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v.vencimiento || '') ? v.vencimiento : '')}">`)}</div>${f('Comité (si aplica)', `<select data-f="comite"><option value="">— N/A —</option>${opts(G.comites || [], v.comite)}</select>`)}<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="recurrente" ${v.recurrente ? 'checked' : ''} onchange="this.closest('#tForm').querySelector('.frec').hidden=!this.checked"> Tarea recurrente</label><div class="frec" ${v.recurrente ? '' : 'hidden'}><select data-f="frecuencia">${opts(FRECS, v.frecuencia || 'Mensual')}</select><div class="hint">Al marcarla Completada, tu Gestor crea sola la siguiente ocurrencia.</div></div>${f('Descripción / evidencia / criterio MOCEBPASS', `<textarea data-f="descripcion" style="min-height:110px">${esc(v.descripcion || '')}</textarea>`)}`
+    : `<div class="grid2">${f('Comité', `<select data-f="comite">${opts(G.comites || [], v.comite)}</select>`)}${f('Sesión', inp('sesion', v.sesion))}</div>${f('Acuerdo', `<textarea data-f="acuerdo" style="min-height:110px">${esc(v.acuerdo || '')}</textarea>`)}<div class="grid2">${f('Responsable', inp('responsable', v.responsable, 'list="dlResp"'))}${f('Estatus', `<select data-f="estatus">${opts(EST_ACU, v.estatus)}</select>`)}${f('Vencimiento', `<input type="date" data-f="vencimiento" value="${esc(/^\d{4}-\d{2}-\d{2}$/.test(v.vencimiento || '') ? v.vencimiento : '')}">`)}</div>`;
+  const nota = v.nota && BYID[v.nota];
+  html += `<input type="hidden" data-f="nota" value="${esc(v.nota || '')}">` + (nota ? `<div class="conn"><h4>Nota de origen</h4><a href="#nota/${nota.id}">📄 ${esc(nota.title)} <small>· ${fmtDate(nota.createdAt)}</small></a></div>` : '');
+  html += dl('dlServ', 'servicio', G.tareas) + dl('dlResp', 'responsable', all) + dl('dlCom', 'comite', all);
+  $('#tForm').innerHTML = html;
+  $('#tHead').textContent = (x ? (k === 't' ? 'Tarea #' : 'Acuerdo #') + x.id : (k === 't' ? 'Nueva tarea' : 'Nuevo acuerdo'));
+  $('#taskSheet').classList.add('open'); $('#taskSheet .panel').scrollTop = 0;
+}
+function closeTask(){ $('#taskSheet').classList.remove('open'); if (location.hash.startsWith('#tarea/')) history.replaceState(null, '', location.pathname + location.search); }
+$('#tCancel').onclick = closeTask;
+$('#taskSheet').onclick = e => { if (e.target.id === 'taskSheet') closeTask(); };
+$('#tSave').onclick = async () => {
+  const item = {id: tEditing.id}; $('#tForm').querySelectorAll('[data-f]').forEach(el => item[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value.trim());
+  if (tEditing.k === 't' && !item.recurrente) item.frecuencia = '';
+  if (!item.responsable) item.responsable = 'Por asignar'; if (!item.vencimiento) item.vencimiento = today();
+  if (!(item.titulo || item.acuerdo)) { toast('Falta el ' + (tEditing.k === 't' ? 'título' : 'texto del acuerdo')); return; }
+  if (!item.nota) delete item.nota;
+  const btn = $('#tSave'); btn.disabled = true; btn.textContent = 'Guardando…';
+  try { const j = await gPost({action: tEditing.k === 't' ? 'tarea_save' : 'acuerdo_save', item});
+    const arr = tEditing.k === 't' ? G.tareas : G.acuerdos; const i = arr.findIndex(x => String(x.id) === String(j.item.id)); if (i >= 0) arr[i] = j.item; else arr.push(j.item);
+    localStorage.setItem('cd_gestor', JSON.stringify(G)); renderTasks(); closeTask();
+    toast(j.nuevaOcurrencia ? `Completada. Siguiente ocurrencia: ${fmtDay(j.nuevaOcurrencia.vencimiento)}` : 'Guardado en tu Gestor de Tareas', 3500); loadGestor(true);
+    if (current && $('#noteSheet').classList.contains('open')) showNote(current.id);
+  } catch (e) { toast('No se guardó: ' + e.message, 4500); }
+  finally { btn.disabled = false; btn.textContent = 'Guardar'; }
+};
+document.querySelectorAll('#v-tasks .seg button').forEach(b => b.onclick = () => { gKind = b.dataset.k; gFilter = 'abiertas'; renderTasks(); });
+$('#tSearch').addEventListener('input', debounce(renderTasks, 150));
+$('#tReload').onclick = () => loadGestor(false);
+$('#nTask').onclick = () => { const n = current; const plain = n.content.replace(/[#*`>\[\]]/g, '').replace(/\s+/g, ' ').trim();
+  editTask('t:', {titulo: n.title, descripcion: plain.slice(0, 400), nota: n.id, comite: ''}); };
+function tasksOfNote(id){ return [...G.tareas.filter(x => x.nota === id).map(x => ['t', x]), ...G.acuerdos.filter(x => x.nota === id).map(x => ['a', x])]; }
+// Contexto de tareas para las preguntas
+function gestorContext(q){
+  const items = [...G.tareas.map(x => ['t', x]), ...G.acuerdos.map(x => ['a', x])]; if (!items.length) return [];
+  if (items.length <= 80) return items;
+  const qt = new Set(tokens(q));
+  return items.map(([k, x]) => [k, x, tokens(Object.values(x).join(' ')).filter(t => qt.has(t)).length + (isLate(x) ? .5 : 0)])
+    .filter(r => r[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 25).map(r => [r[0], r[1]]);
+}
+function gestorPrompt(items){
+  return items.map(([k, x]) => `<${k === 't' ? 'tarea' : 'acuerdo'} id="${k}:${x.id}" estatus="${x.estatus || ''}" vence="${x.vencimiento || ''}" responsable="${x.responsable || ''}"${x.servicio ? ` servicio="${x.servicio}"` : ''}${x.comite ? ` comite="${x.comite}"` : ''}${x.sesion ? ` sesion="${x.sesion}"` : ''}${x.prioridad ? ` prioridad="${x.prioridad}"` : ''}${x.recurrente ? ` recurrente="${x.frecuencia}"` : ''}>${gTitle(k, x)}${x.descripcion ? ' — ' + x.descripcion : ''}</${k === 't' ? 'tarea' : 'acuerdo'}>`).join('\n');
+}
+
+/* =========================================================
+   Inicio
+   ========================================================= */
+let askGraph, fullGraph;
+(async () => {
+  askGraph = new Graph($('#askGraph'), $('#askLegend')); fullGraph = new Graph($('#fullGraph'), $('#fullLegend')); graphs = [askGraph, fullGraph];
+  fillSettings(); badge(S.gasUrl ? '☁︎ Sheets' : '');
+  await DB.open(); await loadAll(); renderHist();
+  const m = location.hash.match(/^#nota\/([\w-]+)/); if (m) showNote(m[1]);
+  renderTasks(); const tm = location.hash.match(/^#tarea\/([ta]:[\w-]*)/); if (tm) editTask(tm[1]);
+  if (S.gasUrl && S.token) { sync(true); loadGestor(true); }
+})();
+</script>
+</body>
+</html>
