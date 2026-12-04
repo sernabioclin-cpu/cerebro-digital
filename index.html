@@ -330,6 +330,7 @@ const S = Object.assign({
 }, JSON.parse(localStorage.getItem('cd_settings') || '{}'));
 const GAS_DEFAULT = 'https://script.google.com/macros/s/AKfycbwvgGGqnaRk1tLyLzIO5c7IB6OgDS_GUzdq2rgV3mxBiBOzr-Pl5wgW_2F0uFMlfWDQ/exec';
 if (!S.gasUrl) S.gasUrl = GAS_DEFAULT;
+if (!S.fastPicked) { S.model = ''; S.fastPicked = true; }
 const saveS = () => localStorage.setItem('cd_settings', JSON.stringify(S));
 const PALETTE = ['#7c3aed','#9a7b4f','#ea7a17','#5f9a1c','#cc3b3b','#0f84c9','#4f46e5','#d6337f','#0d9488','#b8860b','#64748b','#8b5cf6'];
 function catColor(cat){
@@ -671,7 +672,7 @@ async function fetchT(url, opts = {}, ms = 30000){
 async function bestModel(){
   const r = await fetchT(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`, {}, 15000); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.statusText);
   const gen = j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name) && !/(image|tts|audio|live|vision|embedding|exp|preview|thinking)/i.test(m.name)).map(m => m.name.replace('models/', ''));
-  const pool = gen.filter(n => /flash/.test(n) && !/lite/.test(n)); const list = (pool.length ? pool : gen);
+  const lite = gen.filter(n => /flash-lite/.test(n)), fl = gen.filter(n => /flash/.test(n)); const list = lite.length ? lite : fl.length ? fl : gen;
   const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
   list.sort((a, b) => ver(b) - ver(a) || a.length - b.length);
   const emb = j.models.filter(m => (m.supportedGenerationMethods || []).includes('embedContent')).map(m => m.name.replace('models/', ''));
@@ -679,9 +680,10 @@ async function bestModel(){
   if (!list.length) throw new Error('Tu clave no tiene modelos disponibles'); return list[0];
 }
 async function gemini(system, user, retried){
-  if (!S.key) { const j = await gPost({action: 'ask', system, user}, 70000, askAbort?.signal); if (j.model) { S.model = j.model; saveS(); } return j.text || ''; }
+  if (S.key && !S.model) { S.model = await bestModel(); saveS(); $('#sModel').value = S.model; }
+  if (!S.key) { const j = await gPost({action: 'ask', system, user}, 35000, askAbort?.signal); if (j.model) { S.model = j.model; saveS(); } return j.text || ''; }
   const r = await fetchT(`${API}/models/${encodeURIComponent(S.model)}:generateContent?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: askAbort?.signal,
-    body: JSON.stringify({systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: S.noThink === false ? {temperature: .2} : {temperature: .2, thinkingConfig: {thinkingBudget: 0}}})}, 45000);
+    body: JSON.stringify({systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: S.noThink === false ? {temperature: .2} : {temperature: .2, thinkingConfig: {thinkingBudget: 0}}})}, 25000);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const m = j.error?.message || r.statusText; if (r.status === 429) throw new Error('Llegaste al límite gratuito por minuto de Gemini. Espera un momento y vuelve a preguntar.'); if (r.status === 400 && S.noThink !== false && /thinking/i.test(m)) { S.noThink = false; saveS(); return gemini(system, user, retried); }
     if (r.status === 404 && !retried) { S.model = await bestModel(); saveS(); $('#sModel').value = S.model; askModeHint(); toast('Modelo actualizado a ' + S.model); return gemini(system, user, true); }
@@ -758,9 +760,15 @@ async function ask(qIn){
     const {cands, all} = await retrieve(q); const gctx = gestorContext(q); nC = cands.length + gctx.length;
     askGraph.highlight(cands.slice(0, Math.min(cands.length, S.K)).map(n => n.id), 'pulse');
     if (!cands.length && !gctx.length) { finish(t0, []); renderAnswer(q, '<p>No encontré notas que hablen de eso. Prueba con otras palabras' + (S.key ? ' o activa la búsqueda semántica en Ajustes.' : ', o agrega tu clave de Gemini para que entienda sinónimos.') + '</p>', []); return; }
-    if (!hasAI()) { const qt = new Set(tokens(q)); const gt = gctx.map(([k, x]) => [k, x, tokens(Object.values(x).join(' ')).filter(t => qt.has(t)).length]).filter(r => r[2]).sort((a, b) => b[2] - a[2]).slice(0, 4).map(r => r[0] + ':' + r[1].id);
-      const top = cands.filter(n => bm25(q)[n.id]).slice(0, 5).map(n => n.id).concat(gt); finish(t0, top, true);
-      renderAnswer(q, top.length ? '<p>Esto es lo que mejor coincide con tu pregunta:</p>' : '<p>No encontré coincidencias. Agrega tu clave de Gemini para que entienda sinónimos.</p>', top, true); saveHist(q, '', top); return; }
+    // 1) Coincidencias directas: instantáneas, sin IA
+    const qt = new Set(tokens(q)), nq = norm(q), bq = bm25(q);
+    const gt = gctx.map(([k, x]) => { const txt = Object.values(x).join(' '); return [k, x, tokens(txt).filter(t => qt.has(t)).length + (nq.length > 3 && norm(txt).includes(nq) ? 3 : 0)]; })
+      .filter(r => r[2]).sort((a, b) => b[2] - a[2]).slice(0, 6).map(r => r[0] + ':' + r[1].id);
+    const top = cands.filter(n => bq[n.id]).slice(0, 5).map(n => n.id).concat(gt);
+    finish(t0, top, true);
+    renderAnswer(q, top.length ? `<p>Esto es lo que coincide con tu pregunta:</p>${hasAI() ? '<p class="small muted" id="aiWait">⏳ La IA está redactando un resumen…</p>' : ''}` : `<p>No encontré coincidencias directas.</p>${hasAI() ? '<p class="small muted" id="aiWait">⏳ Preguntándole a la IA por si lo dijiste con otras palabras…</p>' : ''}`, top, true);
+    if (!hasAI()) { saveHist(q, '', top); return; }
+    setStatus(`Encontrado al instante · la IA está redactando…`, true);
     const per = all ? 6000 : 3500;
     const ctx = cands.map(n => `<nota id="${n.id}" titulo="${n.title.replace(/"/g, "'")}" categoria="${n.category || ''}" fecha="${new Date(n.createdAt).toISOString().slice(0, 10)}"${n.tags?.length ? ` etiquetas="${n.tags.join(', ')}"` : ''}>\n${n.content.slice(0, per)}\n</nota>`).join('\n\n');
     const sys = `Eres el “cerebro digital” personal${S.name ? ' de ' + S.name : ''}. Respondes ÚNICAMENTE con lo que dicen sus notas.
@@ -771,10 +779,11 @@ Reglas:
 4. Responde en español de México, claro y breve (máximo ~180 palabras salvo que pidan detalle). Puedes usar viñetas con "- ".
 5. No repitas la pregunta ni agregues introducciones.
 6. También tienes sus TAREAS y ACUERDOS DE COMITÉ del Gestor de Tareas. Cítalos con [[t:ID]] o [[a:ID]] (el id del atributo). Hoy es ${today()}: si algo tiene fecha de vencimiento anterior a hoy y no está Completada, está vencido.`;
-    const txt = await gemini(sys, `NOTAS (${cands.length}):\n\n${ctx}${gctx.length ? `\n\nTAREAS Y ACUERDOS (${gctx.length}):\n${gestorPrompt(gctx)}` : ''}\n\nPREGUNTA: ${q}`);
+    let txt; try { txt = await gemini(sys, `NOTAS (${cands.length}):\n\n${ctx}${gctx.length ? `\n\nTAREAS Y ACUERDOS (${gctx.length}):\n${gestorPrompt(gctx)}` : ''}\n\nPREGUNTA: ${q}`); }
+    catch (e) { if ($('#aiWait')) $('#aiWait').textContent = '⚠ La IA no respondió (' + e.message.replace(/\.$/, '') + '). Estos son tus resultados directos.'; finish(t0, top, true); saveHist(q, '', top); return; }
     const cited = [...new Set([...txt.matchAll(/\[\[([nta]):([\w-]+)\]\]/g)].map(m => m[1] === 'n' ? m[2] : m[1] + ':' + m[2]).filter(id => id.includes(':') ? gFind(id) : BYID[id]))];
     finish(t0, cited); renderAnswer(q, citeHtml(txt), cited); saveHist(q, txt, cited);
-  } catch (e) { clearInterval(askTimer); setStatus('Error', false); askGraph.highlight(null); renderAnswer(q, `<p style="color:var(--bad)">${esc(e.message)}</p>`, []); }
+  } catch (e) { clearInterval(askTimer); setStatus('Sin resultado', false); askGraph.highlight(null); renderAnswer(q, `<p style="color:var(--bad)">${esc(e.message)}</p>`, []); }
   finally { askAbort = null; btn.textContent = 'Preguntar'; clearInterval(askTimer); }
 }
 function finish(t0, ids, local){ clearInterval(askTimer); const s = ((performance.now() - t0) / 1000).toFixed(1); setStatus(`${local ? 'Encontrado' : 'Contestado'} en ${s} s · ${(() => { const t = ids.filter(i => i.includes(':')).length, n = ids.length - t; return [n && `${n} nota${n === 1 ? '' : 's'}`, t && `${t} tarea${t === 1 ? '' : 's'}`].filter(Boolean).join(' + ') || '0 notas'; })()} ${ids.length === 1 ? (local ? 'relevante' : 'citada') : (local ? 'relevantes' : 'citadas')}`, false); const nids = ids.filter(i => !i.includes(':')); askGraph.highlight(nids.length ? nids : null, 'cited'); }
@@ -885,7 +894,7 @@ $('#loadSample').onclick = async () => {
    Ajustes
    ========================================================= */
 function fillSettings(){ $('#sName').value = S.name; $('#sKey').value = S.key; $('#sModel').value = S.model; $('#sSemantic').checked = S.semantic; $('#sK').value = S.K; $('#sGas').value = S.gasUrl; $('#sToken').value = S.token; }
-function readSettings(){ S.name = $('#sName').value.trim(); S.key = $('#sKey').value.trim(); S.model = $('#sModel').value.trim() || 'gemini-2.5-flash'; S.semantic = $('#sSemantic').checked; S.K = Math.min(80, Math.max(5, +$('#sK').value || 25)); S.gasUrl = $('#sGas').value.trim(); S.token = $('#sToken').value.trim(); saveS(); askModeHint(); if (!S.gasUrl) badge(''); else if ($('#syncBadge').hidden) badge('☁︎ Sheets'); }
+function readSettings(){ S.name = $('#sName').value.trim(); S.key = $('#sKey').value.trim(); S.model = $('#sModel').value.trim(); S.semantic = $('#sSemantic').checked; S.K = Math.min(80, Math.max(5, +$('#sK').value || 25)); S.gasUrl = $('#sGas').value.trim(); S.token = $('#sToken').value.trim(); saveS(); askModeHint(); if (!S.gasUrl) badge(''); else if ($('#syncBadge').hidden) badge('☁︎ Sheets'); }
 ['#sName','#sKey','#sModel','#sSemantic','#sK','#sGas','#sToken'].forEach(s => $(s).addEventListener('change', readSettings));
 $('#detectModels').onclick = async () => {
   readSettings(); if (!S.key) { toast('Primero pega tu clave'); return; }
