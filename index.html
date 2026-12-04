@@ -196,7 +196,7 @@ a.cite.task{background:#eafaf2;border-color:#b6e3cf}
   <section class="view" id="v-settings">
     <div class="card set-sec">
       <h3>🤖 Inteligencia artificial (Gemini, gratis)</h3>
-      <div class="small muted">Sin clave la app funciona igual como buscador; con clave te responde con sus palabras y te cita la nota exacta. Obtén la clave en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Se guarda solo en este dispositivo.</div>
+      <div class="small muted"><b>Ya no necesitas poner clave aquí</b>: la IA usa la clave guardada en tu Apps Script. Este campo es opcional, solo si quieres usar una clave propia en este dispositivo. Clave en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Se guarda solo en este dispositivo.</div>
       <label class="f" for="sName">Tu nombre (para personalizar las respuestas)</label>
       <input type="text" id="sName" placeholder="Ej. Protacio">
       <label class="f" for="sKey">Clave de Gemini API</label>
@@ -295,6 +295,16 @@ a.cite.task{background:#eafaf2;border-color:#b6e3cf}
   <div id="tForm"></div>
 </div></div>
 
+<!-- Entrada -->
+<div class="sheet" id="loginSheet"><div class="panel" style="max-width:420px">
+  <div style="text-align:center;font-size:40px">🧠</div>
+  <h3 style="text-align:center;margin:6px 0 4px">Cerebro Digital</h3>
+  <p class="small muted" style="text-align:center;margin:0 0 12px" id="loginMsg">Escribe tu frase secreta para conectar tus notas y tareas. Solo se pide una vez en este dispositivo.</p>
+  <input type="text" id="loginFrase" placeholder="Frase secreta" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" style="-webkit-text-security:disc">
+  <button class="btn pri" id="loginBtn" style="width:100%;justify-content:center;margin-top:10px">Entrar</button>
+  <button class="btn ghost small" id="loginSkip" style="width:100%;justify-content:center;margin-top:6px">Usar sin conectar</button>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -318,6 +328,8 @@ const S = Object.assign({
   name: '', key: '', model: 'gemini-2.5-flash', embModel: 'gemini-embedding-001',
   semantic: false, K: 25, gasUrl: '', token: '', catColors: {}, hidden: []
 }, JSON.parse(localStorage.getItem('cd_settings') || '{}'));
+const GAS_DEFAULT = 'https://script.google.com/macros/s/AKfycbwvgGGqnaRk1tLyLzIO5c7IB6OgDS_GUzdq2rgV3mxBiBOzr-Pl5wgW_2F0uFMlfWDQ/exec';
+if (!S.gasUrl) S.gasUrl = GAS_DEFAULT;
 const saveS = () => localStorage.setItem('cd_settings', JSON.stringify(S));
 const PALETTE = ['#7c3aed','#9a7b4f','#ea7a17','#5f9a1c','#cc3b3b','#0f84c9','#4f46e5','#d6337f','#0d9488','#b8860b','#64748b','#8b5cf6'];
 function catColor(cat){
@@ -648,8 +660,16 @@ $('#qMic').onclick = () => dictate($('#q'), $('#qMic'));
    Gemini (IA)
    ========================================================= */
 const API = 'https://generativelanguage.googleapis.com/v1beta';
+let askAbort = null;
+async function fetchT(url, opts = {}, ms = 30000){
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort('timeout'), ms);
+  const ext = opts.signal; if (ext) ext.addEventListener('abort', () => ctl.abort('cancel'));
+  try { return await fetch(url, {...opts, signal: ctl.signal}); }
+  catch (e) { if (ctl.signal.aborted) throw new Error(ctl.signal.reason === 'cancel' ? 'Pregunta cancelada.' : 'Google tardó demasiado en responder (sin señal o servicio lento). Intenta de nuevo.'); throw new Error('Sin conexión: ' + e.message); }
+  finally { clearTimeout(t); }
+}
 async function bestModel(){
-  const r = await fetch(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.statusText);
+  const r = await fetchT(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`, {}, 15000); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.statusText);
   const gen = j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name) && !/(image|tts|audio|live|vision|embedding|exp|preview|thinking)/i.test(m.name)).map(m => m.name.replace('models/', ''));
   const pool = gen.filter(n => /flash/.test(n) && !/lite/.test(n)); const list = (pool.length ? pool : gen);
   const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
@@ -659,10 +679,12 @@ async function bestModel(){
   if (!list.length) throw new Error('Tu clave no tiene modelos disponibles'); return list[0];
 }
 async function gemini(system, user, retried){
-  const r = await fetch(`${API}/models/${encodeURIComponent(S.model)}:generateContent?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: {temperature: .2}})});
+  if (!S.key) { const j = await gPost({action: 'ask', system, user}, 70000, askAbort?.signal); if (j.model) { S.model = j.model; saveS(); } return j.text || ''; }
+  const r = await fetchT(`${API}/models/${encodeURIComponent(S.model)}:generateContent?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, signal: askAbort?.signal,
+    body: JSON.stringify({systemInstruction: {parts: [{text: system}]}, contents: [{role: 'user', parts: [{text: user}]}], generationConfig: S.noThink === false ? {temperature: .2} : {temperature: .2, thinkingConfig: {thinkingBudget: 0}}})}, 45000);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const m = j.error?.message || r.statusText; if (r.status === 429) throw new Error('Llegaste al límite gratuito por minuto de Gemini. Espera un momento y vuelve a preguntar.'); if (r.status === 404 && !retried) { S.model = await bestModel(); saveS(); $('#sModel').value = S.model; askModeHint(); toast('Modelo actualizado a ' + S.model); return gemini(system, user, true); }
+  if (!r.ok) { const m = j.error?.message || r.statusText; if (r.status === 429) throw new Error('Llegaste al límite gratuito por minuto de Gemini. Espera un momento y vuelve a preguntar.'); if (r.status === 400 && S.noThink !== false && /thinking/i.test(m)) { S.noThink = false; saveS(); return gemini(system, user, retried); }
+    if (r.status === 404 && !retried) { S.model = await bestModel(); saveS(); $('#sModel').value = S.model; askModeHint(); toast('Modelo actualizado a ' + S.model); return gemini(system, user, true); }
     if (r.status === 404) throw new Error(`El modelo “${S.model}” no está disponible. Ve a Ajustes → Detectar modelos.`); throw new Error(m); }
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
 }
@@ -670,7 +692,7 @@ async function embed(texts, taskType){
   const out = [];
   for (let i = 0; i < texts.length; i += 50) {
     const chunk = texts.slice(i, i + 50);
-    const r = await fetch(`${API}/models/${encodeURIComponent(S.embModel)}:batchEmbedContents?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    const r = await fetchT(`${API}/models/${encodeURIComponent(S.embModel)}:batchEmbedContents?key=${encodeURIComponent(S.key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({requests: chunk.map(t => ({model: 'models/' + S.embModel, content: {parts: [{text: t.slice(0, 7000)}]}, taskType, outputDimensionality: 768}))})});
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error?.message || r.statusText);
     j.embeddings.forEach(e => { const v = e.values, n = Math.hypot(...v) || 1; out.push(v.map(x => x / n)); });
@@ -696,9 +718,10 @@ const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] 
 /* =========================================================
    Preguntar
    ========================================================= */
+function hasAI(){ return !!(S.key || (S.gasUrl && S.token)); }
 function askModeHint(){
-  $('#askMode').innerHTML = !NOTES.length ? 'Todavía no hay notas. Crea una con ＋ o importa las tuyas en Ajustes.' :
-    S.key ? `IA activa (${esc(S.model)})${S.semantic ? ' · búsqueda semántica' : ''} · ${NOTES.length} notas` :
+  $('#askMode').innerHTML = (!NOTES.length && !G.tareas.length) ? 'Todavía no hay notas. Crea una con ＋ o importa las tuyas en Ajustes.' :
+    hasAI() ? `IA activa${S.key ? '' : ' (desde tu hoja)'} · ${NOTES.length} notas · ${G.tareas.length} tareas` :
     `Modo buscador (sin IA) · ${NOTES.length} notas · <a href="#" onclick="showView('v-settings');return false">agrega tu clave gratuita de Gemini</a> para respuestas redactadas`;
 }
 async function retrieve(q){
@@ -717,7 +740,7 @@ async function retrieve(q){
   ranked.slice(0, 5).forEach(n => linksOf(n).forEach(o => { score[o] = (score[o] || 0) + .15 * score[n.id]; }));
   ranked.sort((x, y) => score[y.id] - score[x.id]);
   const total = NOTES.reduce((a, n) => a + n.content.length + n.title.length, 0);
-  const useAll = S.key && total <= 120000;
+  const useAll = hasAI() && total <= 120000;
   const cands = useAll ? ranked : ranked.filter(n => semantic || score[n.id] > 0).slice(0, S.K);
   return {cands, score, all: useAll};
 }
@@ -726,7 +749,7 @@ function setStatus(txt, busy){ const s = $('#askStatus'); s.hidden = !txt; s.cla
 async function ask(qIn){
   const q = (qIn ?? $('#q').value).trim(); if (!q) { $('#q').focus(); return; }
   if (!NOTES.length && !G.tareas.length && !G.acuerdos.length) { toast('Primero agrega o importa notas'); return; }
-  stopDictation(); $('#q').value = q; const btn = $('#askBtn'); btn.disabled = true;
+  stopDictation(); $('#q').value = q; const btn = $('#askBtn'); if (askAbort) { askAbort.abort(); return; } askAbort = new AbortController(); btn.textContent = 'Cancelar';
   const t0 = performance.now(); let nC = 0;
   setStatus('Buscando en tus notas…', true);
   askTimer = setInterval(() => setStatus(`Pensando… ${Math.round((performance.now() - t0) / 1000)} s · ${nC} notas candidatas`, true), 500);
@@ -735,7 +758,7 @@ async function ask(qIn){
     const {cands, all} = await retrieve(q); const gctx = gestorContext(q); nC = cands.length + gctx.length;
     askGraph.highlight(cands.slice(0, Math.min(cands.length, S.K)).map(n => n.id), 'pulse');
     if (!cands.length && !gctx.length) { finish(t0, []); renderAnswer(q, '<p>No encontré notas que hablen de eso. Prueba con otras palabras' + (S.key ? ' o activa la búsqueda semántica en Ajustes.' : ', o agrega tu clave de Gemini para que entienda sinónimos.') + '</p>', []); return; }
-    if (!S.key) { const qt = new Set(tokens(q)); const gt = gctx.map(([k, x]) => [k, x, tokens(Object.values(x).join(' ')).filter(t => qt.has(t)).length]).filter(r => r[2]).sort((a, b) => b[2] - a[2]).slice(0, 4).map(r => r[0] + ':' + r[1].id);
+    if (!hasAI()) { const qt = new Set(tokens(q)); const gt = gctx.map(([k, x]) => [k, x, tokens(Object.values(x).join(' ')).filter(t => qt.has(t)).length]).filter(r => r[2]).sort((a, b) => b[2] - a[2]).slice(0, 4).map(r => r[0] + ':' + r[1].id);
       const top = cands.filter(n => bm25(q)[n.id]).slice(0, 5).map(n => n.id).concat(gt); finish(t0, top, true);
       renderAnswer(q, top.length ? '<p>Esto es lo que mejor coincide con tu pregunta:</p>' : '<p>No encontré coincidencias. Agrega tu clave de Gemini para que entienda sinónimos.</p>', top, true); saveHist(q, '', top); return; }
     const per = all ? 6000 : 3500;
@@ -752,9 +775,9 @@ Reglas:
     const cited = [...new Set([...txt.matchAll(/\[\[([nta]):([\w-]+)\]\]/g)].map(m => m[1] === 'n' ? m[2] : m[1] + ':' + m[2]).filter(id => id.includes(':') ? gFind(id) : BYID[id]))];
     finish(t0, cited); renderAnswer(q, citeHtml(txt), cited); saveHist(q, txt, cited);
   } catch (e) { clearInterval(askTimer); setStatus('Error', false); askGraph.highlight(null); renderAnswer(q, `<p style="color:var(--bad)">${esc(e.message)}</p>`, []); }
-  finally { btn.disabled = false; }
+  finally { askAbort = null; btn.textContent = 'Preguntar'; clearInterval(askTimer); }
 }
-function finish(t0, ids, local){ clearInterval(askTimer); const s = ((performance.now() - t0) / 1000).toFixed(1); setStatus(`${local ? 'Encontrado' : 'Contestado'} en ${s} s · ${(() => { const t = ids.filter(i => i.includes(':')).length, n = ids.length - t; return [n && `${n} nota${n === 1 ? '' : 's'}`, t && `${t} tarea${t === 1 ? '' : 's'}`].filter(Boolean).join(' + ') || '0 notas'; })()} ${local ? 'relevantes' : 'citadas'}`, false); const nids = ids.filter(i => !i.includes(':')); askGraph.highlight(nids.length ? nids : null, 'cited'); }
+function finish(t0, ids, local){ clearInterval(askTimer); const s = ((performance.now() - t0) / 1000).toFixed(1); setStatus(`${local ? 'Encontrado' : 'Contestado'} en ${s} s · ${(() => { const t = ids.filter(i => i.includes(':')).length, n = ids.length - t; return [n && `${n} nota${n === 1 ? '' : 's'}`, t && `${t} tarea${t === 1 ? '' : 's'}`].filter(Boolean).join(' + ') || '0 notas'; })()} ${ids.length === 1 ? (local ? 'relevante' : 'citada') : (local ? 'relevantes' : 'citadas')}`, false); const nids = ids.filter(i => !i.includes(':')); askGraph.highlight(nids.length ? nids : null, 'cited'); }
 function citeHtml(txt){
   const marks = []; const t = txt.replace(/\[\[([nta]):([\w-]+)\]\]/g, (m, k, id) => { marks.push(k === 'n' ? id : k + ':' + id); return `\u0001${marks.length - 1}\u0001`; });
   const short = s => esc(s.length > 34 ? s.slice(0, 32) + '…' : s);
@@ -781,7 +804,7 @@ async function sync(silent){
   if (!S.gasUrl || !S.token) { if (!silent) toast('Configura la URL y el token de Apps Script'); return; }
   if (syncing) return; syncing = true; badge('⟳ Sincronizando…');
   try {
-    const r = await fetch(S.gasUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'sync', token: S.token, notes: ALL})});
+    const r = await fetchT(S.gasUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'sync', token: S.token, notes: ALL})});
     const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Respuesta inválida');
     ALL = j.notes.map(n => ({...n, tags: Array.isArray(n.tags) ? n.tags : String(n.tags || '').split(',').map(s => s.trim()).filter(Boolean)}));
     await DB.clear('notes'); await DB.put('notes', ALL); refresh();
@@ -866,7 +889,7 @@ function readSettings(){ S.name = $('#sName').value.trim(); S.key = $('#sKey').v
 ['#sName','#sKey','#sModel','#sSemantic','#sK','#sGas','#sToken'].forEach(s => $(s).addEventListener('change', readSettings));
 $('#detectModels').onclick = async () => {
   readSettings(); if (!S.key) { toast('Primero pega tu clave'); return; }
-  try { const r = await fetch(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message);
+  try { const r = await fetchT(`${API}/models?pageSize=200&key=${encodeURIComponent(S.key)}`, {}, 15000); const j = await r.json(); if (!r.ok) throw new Error(j.error?.message);
     const gen = j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name)).map(m => m.name.replace('models/', ''));
     const emb = j.models.filter(m => (m.supportedGenerationMethods || []).includes('embedContent')).map(m => m.name.replace('models/', ''));
     if (emb.length && !emb.includes(S.embModel)) { S.embModel = emb.find(x => /gemini-embedding/.test(x)) || emb[0]; saveS(); }
@@ -903,10 +926,10 @@ const isLate = x => isOpen(x) && x.vencimiento && /^\d{4}-\d{2}-\d{2}$/.test(x.v
 const gTitle = (k, x) => k === 't' ? (x.titulo || '(sin título)') : (x.acuerdo || '(sin texto)');
 const gFind = key => { const [k, id] = key.split(':'); return (k === 't' ? G.tareas : G.acuerdos).find(x => String(x.id) === id); };
 function fmtDay(s){ if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return s || ''; const [y, m, d] = s.split('-'); return new Date(+y, m - 1, +d).toLocaleDateString('es-MX', {day: '2-digit', month: 'short', year: 'numeric'}); }
-async function gPost(body){
+async function gPost(body, ms = 40000, signal){
   if (!S.gasUrl || !S.token) throw new Error('Conecta tu Apps Script en Ajustes');
-  const r = await fetch(S.gasUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({token: S.token, ...body})});
-  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Respuesta inválida'); return j;
+  const r = await fetchT(S.gasUrl, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({token: S.token, ...body}), signal}, ms);
+  const j = await r.json(); if (!j.ok) { if (/token/i.test(j.error || '')) { S.token = ''; saveS(); askLogin('La frase no coincide. Escríbela de nuevo.'); } throw new Error(j.error || 'Respuesta inválida'); } return j;
 }
 async function loadGestor(silent){
   if (!S.gasUrl || !S.token) { renderTasks(); return; }
@@ -925,7 +948,7 @@ function renderTasks(){
   const q = norm($('#tSearch').value.trim()); if (q) list = list.filter(x => norm(Object.values(x).join(' ')).includes(q));
   const pr = {alta: 0, media: 1, baja: 2};
   list.sort((a, b) => (isLate(b) - isLate(a)) || ((pr[norm(a.prioridad)] ?? 3) - (pr[norm(b.prioridad)] ?? 3)) || String(a.vencimiento || '9').localeCompare(String(b.vencimiento || '9')));
-  $('#tInfo').innerHTML = !S.gasUrl ? 'Para ver y editar tu Gestor de Tareas, conecta tu Apps Script en <a href="#" onclick="showView(\'v-settings\');return false">Ajustes</a>.' : `${list.length} ${gKind}`;
+  $('#tInfo').innerHTML = !(S.gasUrl && S.token) ? 'Para ver tu Gestor de Tareas, <a href="#" onclick="askLogin();return false">escribe tu frase secreta</a>.' : `${list.length} ${gKind}`;
   $('#tList').innerHTML = list.map(x => {
     const late = isLate(x), nota = x.nota && BYID[x.nota];
     return `<div class="item task ${late ? 'late' : ''}" data-key="${k}:${esc(x.id)}">
@@ -992,6 +1015,20 @@ function gestorPrompt(items){
   return items.map(([k, x]) => `<${k === 't' ? 'tarea' : 'acuerdo'} id="${k}:${x.id}" estatus="${x.estatus || ''}" vence="${x.vencimiento || ''}" responsable="${x.responsable || ''}"${x.servicio ? ` servicio="${x.servicio}"` : ''}${x.comite ? ` comite="${x.comite}"` : ''}${x.sesion ? ` sesion="${x.sesion}"` : ''}${x.prioridad ? ` prioridad="${x.prioridad}"` : ''}${x.recurrente ? ` recurrente="${x.frecuencia}"` : ''}>${gTitle(k, x)}${x.descripcion ? ' — ' + x.descripcion : ''}</${k === 't' ? 'tarea' : 'acuerdo'}>`).join('\n');
 }
 
+function askLogin(msg){ if (msg) $('#loginMsg').textContent = msg; $('#loginSheet').classList.add('open'); setTimeout(() => $('#loginFrase').focus(), 100); }
+$('#loginSkip').onclick = () => $('#loginSheet').classList.remove('open');
+$('#loginFrase').addEventListener('keydown', e => { if (e.key === 'Enter') $('#loginBtn').click(); });
+$('#loginBtn').onclick = async () => {
+  const f = $('#loginFrase').value.trim(); if (!f) return;
+  const b = $('#loginBtn'); b.disabled = true; b.textContent = 'Conectando…';
+  S.token = f; saveS();
+  try { const j = await gPost({action: 'ping'}, 30000); $('#loginSheet').classList.remove('open'); fillSettings();
+    toast(j.ia ? 'Conectado · IA lista' : 'Conectado (falta la clave de Gemini en tu Apps Script)', 3500);
+    await sync(true); await loadGestor(true); askModeHint(); }
+  catch (e) { if (!/frase|token/i.test(e.message)) $('#loginMsg').textContent = 'No se pudo conectar: ' + e.message; }
+  finally { b.disabled = false; b.textContent = 'Entrar'; }
+};
+
 /* =========================================================
    Inicio
    ========================================================= */
@@ -1002,7 +1039,7 @@ let askGraph, fullGraph;
   await DB.open(); await loadAll(); renderHist();
   const m = location.hash.match(/^#nota\/([\w-]+)/); if (m) showNote(m[1]);
   renderTasks(); const tm = location.hash.match(/^#tarea\/([ta]:[\w-]*)/); if (tm) editTask(tm[1]);
-  if (S.gasUrl && S.token) { sync(true); loadGestor(true); }
+  if (S.gasUrl && S.token) { sync(true); loadGestor(true); } else if (S.gasUrl) askLogin();
 })();
 </script>
 </body>
